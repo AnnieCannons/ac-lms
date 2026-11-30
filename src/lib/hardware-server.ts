@@ -18,6 +18,7 @@ import {
   type HardwareEvent,
   type ReturnRequest,
   isReadyToTransfer,
+  courseIsCurrent,
   laptopTrackFromName,
 } from '@/lib/hardware'
 
@@ -126,6 +127,22 @@ export async function searchStudents(admin: Admin, q: string): Promise<Person[]>
     .or(`name.ilike.*${clean}*,email.ilike.*${clean}*`)
     .order('name').limit(50)
   return (data as Person[] | null) ?? []
+}
+
+export type CurrentCourse = { id: string; name: string; start_date: string | null }
+
+/**
+ * Courses that are current today (not archived, not templates), newest first, for the
+ * Students tab's class picker. Enrollment Readiness courses are included: that's where
+ * incoming students are while their wifi option is being decided.
+ */
+export async function loadCurrentCourses(admin: Admin, today: string): Promise<CurrentCourse[]> {
+  const { data } = await admin.from('courses').select('id, name, start_date, end_date, archived, is_template')
+  type Row = CurrentCourse & { end_date: string | null; archived: boolean | null; is_template: boolean | null }
+  return ((data ?? []) as Row[])
+    .filter(c => !c.archived && !c.is_template && courseIsCurrent(c, today))
+    .sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? '') || a.name.localeCompare(b.name))
+    .map(({ id, name, start_date }) => ({ id, name, start_date }))
 }
 
 /** Every student who currently holds at least one device, with how many. */

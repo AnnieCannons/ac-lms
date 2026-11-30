@@ -27,6 +27,7 @@ import {
   type DeviceKind,
   type DeviceStatus,
   type HardwareDevice,
+  courseIsCurrent,
 } from '@/lib/hardware'
 import { DEVICE_COLUMNS, type Person } from '@/lib/hardware-server'
 import { validateSubscriptionInput, type SubscriptionInput } from '@/lib/hardware-reminders'
@@ -580,15 +581,6 @@ export async function getHardwareDropPrompt(studentId: string): Promise<Result<{
     .map(c => c.name)
 
   return { ok: true, prompt: { student: student as Person, items, otherCourses } }
-}
-
-/** A course counts as current until its end date, or start + 105 days without one (same rule as the "Current" badge). */
-function courseIsCurrent(c: { start_date: string | null; end_date: string | null }, today: string): boolean {
-  if (c.end_date) return c.end_date >= today
-  if (!c.start_date) return true
-  const end = new Date(`${c.start_date}T00:00:00Z`)
-  end.setUTCDate(end.getUTCDate() + 105)
-  return end.toISOString().slice(0, 10) >= today
 }
 
 // ── Hotspot plans (Phase 7) ──────────────────────────────────────────────────
