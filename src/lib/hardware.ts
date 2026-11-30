@@ -93,6 +93,15 @@ export function isReadyToTransfer(completedTracks: Iterable<string>): boolean {
   return LAPTOP_TRACKS.every(t => done.has(t))
 }
 
+/** A course counts as current until its end date, or start + 105 days without one (same rule as the "Current" badge). */
+export function courseIsCurrent(c: { start_date: string | null; end_date: string | null }, today: string): boolean {
+  if (c.end_date) return c.end_date >= today
+  if (!c.start_date) return true
+  const end = new Date(`${c.start_date}T00:00:00Z`)
+  end.setUTCDate(end.getUTCDate() + 105)
+  return end.toISOString().slice(0, 10) >= today
+}
+
 /** Each student gets this many laptop replacements and this many charger replacements. */
 export const REPLACEMENT_LIMIT = 1
 

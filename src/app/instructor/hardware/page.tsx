@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { getHardwareViewer } from '@/lib/hardware-access'
-import { loadDevices, loadHolders, loadHotspotPlans, loadOpenReturns, loadPeople, loadReadyToTransfer, loadShippingAttention, loadWaitlist, searchStudents } from '@/lib/hardware-server'
+import { loadCurrentCourses, loadDevices, loadHolders, loadHotspotPlans, loadOpenReturns, loadPeople, loadReadyToTransfer, loadShippingAttention, loadWaitlist, searchStudents } from '@/lib/hardware-server'
+import { loadNeeds, loadCohortStudents, needsFor } from '@/lib/onboarding-server'
 import { CARRIER_LABELS, INTERNET_SOON_DAYS, SHIPMENT_CHECK_DAYS, trackingUrl } from '@/lib/hardware-shipping'
 import { daysBetween, pacificToday, RENEWAL_ALERT_DAYS, renewalState } from '@/lib/hardware-reminders'
 import { loadOpenTickets } from '@/lib/hardware-tickets-server'
@@ -22,12 +23,14 @@ import type { Person } from '@/lib/hardware-server'
 import HardwareShell from '@/components/hardware/HardwareShell'
 import Card from '@/components/hardware/Card'
 import { ConfirmLostButton, PreppedButton, TransferButton } from '@/components/hardware/AttentionButtons'
+import CoursePicker from '@/components/hardware/CoursePicker'
+import NeedsControls from '@/components/hardware/NeedsControls'
 import WaitlistManager from '@/components/hardware/WaitlistManager'
 import SelectableDevices from '@/components/hardware/SelectableDevices'
 
 const TABS = {
   devices: { title: 'Devices', subtitle: 'Every laptop, hotspot and wifi booster. Bought a batch? Add a purchase adds the whole order at once.' },
-  students: { title: 'Students', subtitle: 'Find a student to see or update their equipment.' },
+  students: { title: 'Students', subtitle: 'Pick a class to choose each student\'s wifi option, or find a student to see or update their equipment.' },
   attention: { title: 'Needs attention', subtitle: 'Things waiting on you.' },
   waitlist: { title: 'Waitlist', subtitle: 'Students waiting for a device, first come, first served.' },
 } as const
@@ -65,7 +68,7 @@ function AttentionRow({ device, student, meta, metaTone, action }: {
 export default async function HardwarePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; kind?: string; status?: string; q?: string }>
+  searchParams: Promise<{ tab?: string; kind?: string; status?: string; q?: string; course?: string }>
 }) {
   const viewer = await getHardwareViewer()
   const params = await searchParams
@@ -116,7 +119,11 @@ export default async function HardwarePage({
       </>
     )
   } else if (tab === 'students') {
-    const [matches, holders] = await Promise.all([searchStudents(admin, q), loadHolders(admin)])
+    const [matches, holders, courses] = await Promise.all([searchStudents(admin, q), loadHolders(admin), loadCurrentCourses(admin, pacificToday())])
+    const course = courses.find(c => c.id === params.course) ?? courses[0] ?? null
+    const classStudents = course ? await loadCohortStudents(admin, course.id) : []
+    const classNeeds = await loadNeeds(admin, classStudents.map(p => p.id))
+    const heldCount = new Map(holders.map(h => [h.person.id, h.count]))
     const personList = (list: { person: Person; extra: string }[]) => (
       <ul className="flex flex-col divide-y divide-border">
         {list.map(({ person, extra }) => (
@@ -131,6 +138,7 @@ export default async function HardwarePage({
       <div className="flex flex-col gap-6">
         <form method="get" className="flex flex-wrap items-end gap-3" role="search">
           <input type="hidden" name="tab" value="students" />
+          {course && <input type="hidden" name="course" value={course.id} />}
           <label className="text-xs font-semibold text-muted-text flex flex-col gap-1">
             Find a student
             <input name="q" defaultValue={q} placeholder="Name or email" className={`${inputCls} w-72 max-w-full`} />
@@ -142,6 +150,35 @@ export default async function HardwarePage({
             {matches.length === 0 ? <p className="text-sm text-muted-text">No students match.</p> : personList(matches.map(p => ({ person: p, extra: p.email })))}
           </Card>
         )}
+        <Card title={course ? `${course.name} · ${classStudents.length} ${classStudents.length === 1 ? 'student' : 'students'}` : 'Students by class'}>
+          {courses.length === 0 ? (
+            <p className="text-sm text-muted-text">No current classes.</p>
+          ) : (
+            <>
+              <div className="mb-4">
+                <CoursePicker courses={courses} selected={course!.id} />
+              </div>
+              {classStudents.length === 0 ? (
+                <p className="text-sm text-muted-text">No students in this class yet.</p>
+              ) : (
+                <ul className="flex flex-col divide-y divide-border">
+                  {classStudents.map(person => {
+                    const count = heldCount.get(person.id) ?? 0
+                    return (
+                      <li key={person.id} className="py-2.5 first:pt-0 last:pb-0 text-sm flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <div className="min-w-0 flex-1">
+                          <Link href={`/instructor/hardware/students/${person.id}`} className="font-medium text-dark-text hover:text-teal-primary">{person.name ?? person.email}</Link>
+                          <span className="text-muted-text"> · {count === 0 ? 'No equipment yet' : `${count} ${count === 1 ? 'item' : 'items'}`}</span>
+                        </div>
+                        <NeedsControls studentId={person.id} needs={needsFor(classNeeds, person.id)} canManage={viewer.canManage} studentName={person.name ?? person.email} />
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+        </Card>
         <Card title={`Students with equipment · ${holders.length}`}>
           {holders.length === 0
             ? <p className="text-sm text-muted-text">No one has equipment recorded yet.</p>
