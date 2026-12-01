@@ -134,13 +134,14 @@ export default function Roster() {
             content: (
               <>
                 <DocP>
-                  Below the header, a <strong>Breakdown</strong> section shows four color-coded stat cards:
+                  Below the header, a <strong>Breakdown</strong> section shows five color-coded stat cards:
                 </DocP>
                 <DocList>
                   <li><strong>Missing</strong> (red) &mdash; past-due, with no submission yet</li>
                   <li><strong>Needs Grading</strong> (teal) &mdash; submitted and waiting for your review</li>
                   <li><strong>Needs Revision</strong> (orange) &mdash; graded as incomplete; the student should revise and resubmit</li>
                   <li><strong>Complete</strong> (green) &mdash; graded as complete</li>
+                  <li><strong>Extended</strong> (blue) &mdash; has an extended due date and hasn&apos;t turned it in yet; once it&apos;s turned in or the new date passes, it moves to its usual status and keeps a small Extended badge</li>
                 </DocList>
                 <DocP>
                   Empty cards are dimmed and can&apos;t be clicked. Clicking a card with items expands the list below
