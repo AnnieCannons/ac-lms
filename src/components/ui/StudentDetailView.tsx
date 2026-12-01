@@ -22,9 +22,11 @@ export type CategorizedAssignment = {
   commentCount?: number
   type?: 'assignment' | 'quiz'
   score?: number | null
+  /** The student's extended due date, when they have an extension on this assignment */
+  extendedTo?: string | null
 }
 
-type StatCategory = 'missing' | 'submitted' | 'incomplete' | 'complete'
+type StatCategory = 'missing' | 'submitted' | 'incomplete' | 'complete' | 'extended'
 
 interface Props {
   courseId: string
@@ -36,6 +38,8 @@ interface Props {
   submitted: CategorizedAssignment[]
   complete: CategorizedAssignment[]
   incomplete: CategorizedAssignment[]
+  /** Extensions still waiting on a submission (not yet turned in, extended date not passed) */
+  extended?: CategorizedAssignment[]
   totalPublished: number
   readinessHistory?: ReadinessHistoryPoint[]
   escalationHistory?: EscalationEventRecord[]
@@ -51,6 +55,7 @@ const STAT_CONFIG: Record<StatCategory, {
   submitted:  { label: 'Needs Grading', cardClass: 'status-grading-card',  ringColor: 'ring-teal-primary' },
   incomplete: { label: 'Needs Revision',cardClass: 'status-revision-card', ringColor: 'ring-orange-400' },
   complete:   { label: 'Complete',      cardClass: 'status-complete-card', ringColor: 'ring-green-500' },
+  extended:   { label: 'Extended',      cardClass: 'status-extended-card', ringColor: 'ring-blue-400' },
 }
 
 const LATE_STATUS_LABEL: Record<string, string> = {
@@ -108,6 +113,7 @@ export default function StudentDetailView({
   submitted,
   complete,
   incomplete,
+  extended = [],
   totalPublished,
   readinessHistory = [],
   escalationHistory = [],
@@ -130,6 +136,7 @@ export default function StudentDetailView({
     submitted,
     incomplete,
     complete,
+    extended,
   })
   const [grading, setGrading] = useState<Record<string, boolean>>({})
 
@@ -167,6 +174,7 @@ export default function StudentDetailView({
     { key: 'submitted',  items: lists.submitted },
     { key: 'incomplete', items: lists.incomplete },
     { key: 'complete',   items: lists.complete },
+    { key: 'extended',   items: lists.extended },
   ]
 
   const activeItems = activeCategory ? (categories.find(c => c.key === activeCategory)?.items ?? []) : []
@@ -265,7 +273,7 @@ export default function StudentDetailView({
       <div>
         <h2 className="text-sm font-semibold text-muted-text uppercase tracking-wide mb-3">Breakdown</h2>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
           {categories.map(({ key, items }) => {
             const cfg = STAT_CONFIG[key]
             const isActive = activeCategory === key
@@ -330,7 +338,15 @@ export default function StudentDetailView({
                               {a.moduleTitle}{a.weekNumber != null ? ` · Week ${a.weekNumber}` : ''}
                             </span>
                             {a.due_date && (
-                              <span className="text-xs text-muted-text">· Due {formatDueDateWithTime(a.due_date)}</span>
+                              <span className="text-xs text-muted-text">· {a.extendedTo ? 'Was due' : 'Due'} {formatDueDateWithTime(a.due_date)}</span>
+                            )}
+                            {a.extendedTo && (
+                              <span
+                                className="text-xs font-medium px-1.5 py-0.5 rounded-full border status-extended-card"
+                                title={`Extended to ${formatDueDateWithTime(a.extendedTo)}`}
+                              >
+                                {activeCategory === 'extended' ? `Extended to ${formatDueDateWithTime(a.extendedTo)}` : 'Extended'}
+                              </span>
                             )}
                             {a.isLate && (
                               <span className="text-xs font-medium px-1.5 py-0.5 rounded-full border status-late-badge">
@@ -367,13 +383,13 @@ export default function StudentDetailView({
                           ) : (
                             <Link
                               href={
-                                activeCategory === 'missing'
+                                activeCategory === 'missing' || activeCategory === 'extended'
                                   ? `/instructor/courses/${courseId}/assignments/${a.id}`
                                   : `/instructor/courses/${courseId}/assignments/${a.id}/submissions/${student.id}`
                               }
                               className="text-xs font-medium text-teal-primary hover:underline"
                             >
-                              {canSpeedGrade ? 'View' : activeCategory === 'missing' ? 'View →' : 'Grade →'}
+                              {canSpeedGrade ? 'View' : activeCategory === 'missing' || activeCategory === 'extended' ? 'View →' : 'Grade →'}
                             </Link>
                           )}
                         </div>
@@ -429,7 +445,15 @@ export default function StudentDetailView({
                               {a.moduleTitle}{a.weekNumber != null ? ` · Week ${a.weekNumber}` : ''}
                             </span>
                             {a.due_date && (
-                              <span className="text-xs text-muted-text">· Due {formatDueDateWithTime(a.due_date)}</span>
+                              <span className="text-xs text-muted-text">· {a.extendedTo ? 'Was due' : 'Due'} {formatDueDateWithTime(a.due_date)}</span>
+                            )}
+                            {a.extendedTo && (
+                              <span
+                                className="text-xs font-medium px-1.5 py-0.5 rounded-full border status-extended-card"
+                                title={`Extended to ${formatDueDateWithTime(a.extendedTo)}`}
+                              >
+                                Extended
+                              </span>
                             )}
                             {isQuiz && a.score != null && (
                               <span className="text-xs font-semibold text-teal-primary">{Math.round(a.score)}%</span>

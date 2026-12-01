@@ -49,7 +49,7 @@ const MIN_COL_WIDTH = 60
 const NAME_COL_WIDTH = 192
 const ASSIGNMENT_ROW_COL_WIDTH = 240
 
-type StatusFilter = 'complete' | 'needs_revision' | 'ungraded' | 'late_missing' | 'excused' | 'not_yet_due'
+type StatusFilter = 'complete' | 'needs_revision' | 'ungraded' | 'late_missing' | 'excused' | 'extended' | 'not_yet_due'
 
 const STATUS_OPTIONS: { key: StatusFilter; icon: string; label: string; iconCls: string }[] = [
   { key: 'complete',       icon: '✓', label: 'Complete',       iconCls: 'status-complete-btn' },
@@ -57,6 +57,7 @@ const STATUS_OPTIONS: { key: StatusFilter; icon: string; label: string; iconCls:
   { key: 'ungraded',       icon: '●', label: 'Ungraded',       iconCls: 'status-needs-grading-btn' },
   { key: 'late_missing',   icon: '–', label: 'Late / Missing', iconCls: 'status-late-badge' },
   { key: 'excused',        icon: 'EX', label: 'Excused',        iconCls: 'status-excused-badge !text-[9px]' },
+  { key: 'extended',       icon: 'EXT', label: 'Extended',       iconCls: 'status-extended-card !text-[8px]' },
   { key: 'not_yet_due',    icon: ' ', label: 'Not Yet Due',    iconCls: 'border border-border' },
 ]
 
@@ -340,10 +341,12 @@ export default function GradebookGrid({ courseId, currentUserId, students, modul
   const toggleStatus = (s: StatusFilter) => setSelectedStatuses(prev => {
     const next = new Set(prev); next.has(s) ? next.delete(s) : next.add(s); return next
   })
-  function getCellStatus(sub: GradebookSubmission | null, dueDate: string | null, submissionRequired?: boolean, isOptional?: boolean, excused?: boolean): StatusFilter {
+  function getCellStatus(sub: GradebookSubmission | null, dueDate: string | null, submissionRequired?: boolean, isOptional?: boolean, excused?: boolean, extended?: boolean): StatusFilter {
     const isPastDue = dueDate ? localDate(dueDate) < todayLocal() : false
     if (!sub || sub.status === 'draft') {
       if (excused && submissionRequired !== false) return 'excused'
+      // Extension still waiting on a submission (same rule as the student's Extended count)
+      if (extended && !isPastDue) return 'extended'
       if (submissionRequired === false || isOptional) return 'not_yet_due'
       return isPastDue ? 'late_missing' : 'not_yet_due'
     }
@@ -431,6 +434,15 @@ export default function GradebookGrid({ courseId, currentUserId, students, modul
     return o?.due_date ?? globalDueDate
   }
 
+  function extendedTo(assignmentId: string, studentId: string): string | null {
+    const o = overrideMap.get(`${assignmentId}_${studentId}`)
+    return o && !o.excused ? o.due_date : null
+  }
+
+  function hasExtension(assignmentId: string, studentId: string): boolean {
+    return !!extendedTo(assignmentId, studentId)
+  }
+
   function isExcused(assignmentId: string, studentId: string): boolean {
     return overrideMap.get(`${assignmentId}_${studentId}`)?.excused ?? false
   }
@@ -439,7 +451,7 @@ export default function GradebookGrid({ courseId, currentUserId, students, modul
     ? filteredStudents
     : filteredStudents.filter(student =>
         filteredAssignments.some(a =>
-          selectedStatuses.has(getCellStatus(submissionMap.get(`${a.id}_${student.id}`) ?? null, effectiveDueDate(a.id, student.id, a.due_date), a.submission_required, a.is_optional, isExcused(a.id, student.id)))
+          selectedStatuses.has(getCellStatus(submissionMap.get(`${a.id}_${student.id}`) ?? null, effectiveDueDate(a.id, student.id, a.due_date), a.submission_required, a.is_optional, isExcused(a.id, student.id), hasExtension(a.id, student.id)))
         )
       )
 
@@ -447,7 +459,7 @@ export default function GradebookGrid({ courseId, currentUserId, students, modul
     ? filteredAssignments
     : filteredAssignments.filter(a =>
         filteredStudents.some(student =>
-          selectedStatuses.has(getCellStatus(submissionMap.get(`${a.id}_${student.id}`) ?? null, effectiveDueDate(a.id, student.id, a.due_date), a.submission_required, a.is_optional, isExcused(a.id, student.id)))
+          selectedStatuses.has(getCellStatus(submissionMap.get(`${a.id}_${student.id}`) ?? null, effectiveDueDate(a.id, student.id, a.due_date), a.submission_required, a.is_optional, isExcused(a.id, student.id), hasExtension(a.id, student.id)))
         )
       )
 
@@ -580,6 +592,7 @@ export default function GradebookGrid({ courseId, currentUserId, students, modul
                       submissionRequired={a.submission_required}
                       isOptional={a.is_optional}
                       excused={isExcused(a.id, student.id)}
+                      extendedTo={extendedTo(a.id, student.id)}
                       currentUserId={currentUserId}
                     />
                   ))}
@@ -672,6 +685,7 @@ export default function GradebookGrid({ courseId, currentUserId, students, modul
                       submissionRequired={a.submission_required}
                       isOptional={a.is_optional}
                       excused={isExcused(a.id, student.id)}
+                      extendedTo={extendedTo(a.id, student.id)}
                       currentUserId={currentUserId}
                     />
                   ))}

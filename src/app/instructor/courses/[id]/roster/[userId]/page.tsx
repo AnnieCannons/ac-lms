@@ -160,6 +160,7 @@ export default async function StudentDetailPage({
   const submitted: CategorizedAssignment[] = []
   const complete: CategorizedAssignment[] = []
   const incomplete: CategorizedAssignment[] = []
+  const extended: CategorizedAssignment[] = []
 
   for (const a of allAssignments) {
     const sub = subMap.get(a.id)
@@ -174,10 +175,12 @@ export default async function StudentDetailPage({
       if (sub?.status === 'submitted') lateCurrentStatus = 'needsGrading'
       else if (sub?.status === 'graded') lateCurrentStatus = sub.grade === 'complete' ? 'complete' : 'needsRevision'
     }
-    const entry: CategorizedAssignment = { ...a, isLate, lateCurrentStatus, submissionId: sub?.id ?? null, commentCount: sub ? (commentCountMap.get(sub.id) ?? 0) : 0, type: 'assignment' }
+    const entry: CategorizedAssignment = { ...a, isLate, lateCurrentStatus, submissionId: sub?.id ?? null, commentCount: sub ? (commentCountMap.get(sub.id) ?? 0) : 0, type: 'assignment', extendedTo: override?.due_date ?? null }
 
     if (!sub || sub.status === 'draft') {
-      if (duePassed && !isOptional) missing.push(entry)
+      // Extension still waiting on a submission — same rule as the gradebook's Extended count
+      if (override?.due_date && !duePassed) extended.push(entry)
+      else if (duePassed && !isOptional) missing.push(entry)
     } else if (sub.status === 'submitted') {
       submitted.push(entry)
       if (isLate) late.push(entry)
@@ -263,7 +266,8 @@ export default async function StudentDetailPage({
               submitted={submitted}
               complete={complete}
               incomplete={incomplete}
-              totalPublished={missing.length + submitted.length + complete.length + incomplete.length}
+              extended={extended}
+              totalPublished={missing.length + submitted.length + complete.length + incomplete.length + extended.length}
               readinessHistory={readinessHistory}
               escalationHistory={escalationHistory}
               priorCourseMissing={priorCourseMissing}

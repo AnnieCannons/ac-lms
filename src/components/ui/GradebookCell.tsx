@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { localDate, todayLocal } from '@/lib/date-utils'
+import { localDate, todayLocal, formatDueDateWithTime } from '@/lib/date-utils'
 import { markCompleteNoSubmission } from '@/lib/grade-actions'
 
 interface Submission {
@@ -17,10 +17,12 @@ interface Props {
   submissionRequired?: boolean
   isOptional?: boolean
   excused?: boolean
+  /** The student's extended due date, when they have an extension (dueDate is already this date) */
+  extendedTo?: string | null
   currentUserId?: string
 }
 
-export default function GradebookCell({ courseId, assignmentId, studentId, submission, dueDate, submissionRequired, isOptional, excused, currentUserId }: Props) {
+export default function GradebookCell({ courseId, assignmentId, studentId, submission, dueDate, submissionRequired, isOptional, excused, extendedTo, currentUserId }: Props) {
   const isPastDue = dueDate ? localDate(dueDate) < todayLocal() : false
   const isComplete = submission?.grade === 'complete'
   const [optimisticComplete, setOptimisticComplete] = useState<boolean | null>(null)
@@ -93,6 +95,10 @@ export default function GradebookCell({ courseId, assignmentId, studentId, submi
       cellClass = 'status-needs-grading-btn'
       cellLabel = 'Submitted – needs grading'
     }
+  } else if (extendedTo && !isPastDue && !excused) {
+    icon = 'EXT'
+    cellClass = 'status-extended-card'
+    cellLabel = `Extended to ${formatDueDateWithTime(extendedTo)}`
   } else if (excused) {
     icon = 'EX'
     cellClass = 'status-excused-badge'
@@ -102,8 +108,10 @@ export default function GradebookCell({ courseId, assignmentId, studentId, submi
   } else if (isPastDue) {
     icon = '–'
     cellClass = 'status-late-badge'
-    cellLabel = 'Missing / past due'
+    cellLabel = extendedTo ? `Missing — extended to ${formatDueDateWithTime(extendedTo)}, now past due` : 'Missing / past due'
   }
+  // Already turned in: the grade still shows, with a note that they had an extension
+  if (hasSubmission && extendedTo) cellLabel += ` (extended to ${formatDueDateWithTime(extendedTo)})`
 
   const graderUrl = hasSubmission
     ? `/instructor/courses/${courseId}/assignments/${assignmentId}/submissions/${studentId}?by=student`
@@ -112,7 +120,10 @@ export default function GradebookCell({ courseId, assignmentId, studentId, submi
   return (
     <td className={`relative group p-0 border-r border-b border-border overflow-hidden ${cellClass}`} title={cellLabel} aria-label={cellLabel}>
       <div className="w-full h-full min-h-[44px] flex items-center justify-center text-sm font-bold">
-        <span aria-hidden="true" className={excused && !hasSubmission ? 'text-[9px] tracking-wide' : undefined}>{icon}</span>
+        <span aria-hidden="true" className={(excused || icon === 'EXT') && !hasSubmission ? 'text-[9px] tracking-wide' : undefined}>{icon}</span>
+        {extendedTo && icon !== 'EXT' && (
+          <span aria-hidden="true" className="absolute top-0.5 right-0.5 text-[8px] leading-none font-bold px-1 py-0.5 rounded status-extended-card border">EXT</span>
+        )}
       </div>
       {graderUrl && (
         <a

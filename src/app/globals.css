@@ -376,6 +376,7 @@ html.theme-dark .badge-count {
 .status-grading-card  { background-color: var(--color-teal-light); border-color: color-mix(in srgb, var(--color-teal-primary) 40%, transparent); color: var(--color-teal-primary); }
 .status-revision-card { background-color: #fff7ed; border-color: #fed7aa; color: #ea580c; }
 .status-complete-card { background-color: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.status-extended-card { background-color: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
 
 .status-missing-btn   { background-color: #fef2f2; color: #dc2626; border-color: #fca5a5; }
 .status-missing-btn:hover { background-color: #fee2e2; }
@@ -396,6 +397,7 @@ html.theme-dark .status-missing-card  { background-color: #1f0a0a; border-color:
 html.theme-dark .status-late-card     { background-color: #1c1200; border-color: #3d2800; color: #fbbf24; }
 html.theme-dark .status-revision-card { background-color: #1f1005; border-color: #4a2000; color: #fb923c; }
 html.theme-dark .status-complete-card { background-color: #071a0f; border-color: #14532d; color: #4ade80; }
+html.theme-dark .status-extended-card { background-color: #0a1220; border-color: #1e3a8a; color: #60a5fa; }
 
 html.theme-dark .status-missing-btn   { background-color: #1f0a0a; color: #f87171; border-color: #4a1515; }
 html.theme-dark .status-missing-btn:hover { background-color: #2d1010; }
