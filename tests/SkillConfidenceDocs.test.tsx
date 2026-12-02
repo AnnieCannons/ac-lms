@@ -108,6 +108,8 @@ describe('Tagging Confidence Skills instructor docs', () => {
     expect(screen.getByText(/to create a new skill with the name exactly as you typed it/)).toBeInTheDocument()
     expect(screen.getByText(/A rename applies everywhere that skill is used/)).toBeInTheDocument()
     expect(screen.getByText(/TAs cannot/)).toBeInTheDocument()
+    expect(screen.getByText(/Click the trash icon beside a skill in the list to delete it/)).toBeInTheDocument()
+    expect(screen.getByText(/can only be deleted if no student has rated it/, { exact: false })).toBeInTheDocument()
   })
 })
 

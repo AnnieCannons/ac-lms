@@ -107,6 +107,7 @@ export default function Assignments() {
                   <li>Skills are shared. A skill you create is available to every assignment in every course.</li>
                   <li>Click the <strong>✕</strong> on a tag to remove it from this assignment. The skill itself stays in the shared list.</li>
                   <li>Click the pencil icon on a tag, or beside a skill in the list, to rename it. A rename applies everywhere that skill is used, including students&apos; past ratings, so use it to fix a typo and not to change what a skill means.</li>
+                  <li>Click the trash icon beside a skill in the list to delete it, for example one you created by mistake. A skill can only be deleted if no student has rated it, because deleting it would erase their ratings and goals. If it is tagged on assignments, the confirmation lists them, and you can either remove the skill from them or choose another skill to use on them instead. If students have rated it and the name just needs fixing, rename it instead.</li>
                   <li>An assignment can have any number of skills, or none. Each tagged skill adds a rating box to the student&apos;s submission form, so a few focused skills usually work best.</li>
                   <li>Admins, instructors and staff can tag skills. TAs cannot.</li>
                 </DocList>

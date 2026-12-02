@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { normalizeSkillName } from '@/lib/skill-normalize'
 import { listSkills, createSkill, renameSkill, type ConfidenceSkill } from '@/lib/skill-actions'
+import DeleteSkillDialog from '@/components/ui/DeleteSkillDialog'
 
 interface Props {
   value: ConfidenceSkill[]
@@ -18,6 +19,17 @@ function EditIcon() {
   )
 }
 
+function TrashIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h18" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  )
+}
+
 export default function ConfidenceSkillsField({ value, onChange }: Props) {
   const [allSkills, setAllSkills] = useState<ConfidenceSkill[]>([])
   const [input, setInput] = useState('')
@@ -27,6 +39,7 @@ export default function ConfidenceSkillsField({ value, onChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameInput, setRenameInput] = useState('')
+  const [deletingSkill, setDeletingSkill] = useState<ConfidenceSkill | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -62,6 +75,12 @@ export default function ConfidenceSkillsField({ value, onChange }: Props) {
     }
     setOpen(true)
     setHighlightedIndex(0)
+  }
+
+  // The list is fixed above the page (z-index 9999), so it must close or it would sit on top of the dialog.
+  function askToDelete(skill: ConfidenceSkill) {
+    setOpen(false)
+    setDeletingSkill(skill)
   }
 
   function selectSkill(skill: ConfidenceSkill) {
@@ -113,6 +132,12 @@ export default function ConfidenceSkillsField({ value, onChange }: Props) {
 
   function removeTag(skillId: string) {
     onChange(value.filter(s => s.id !== skillId))
+  }
+
+  function handleDeleted(skillId: string) {
+    setAllSkills(prev => prev.filter(s => s.id !== skillId))
+    if (selectedIds.has(skillId)) onChange(value.filter(s => s.id !== skillId))
+    setDeletingSkill(null)
   }
 
   function startRename(skill: ConfidenceSkill) {
@@ -205,6 +230,17 @@ export default function ConfidenceSkillsField({ value, onChange }: Props) {
                   >
                     <EditIcon />
                   </button>
+                  {/* Same mouse-down handling as the pencil, for the same reason. The server decides whether this skill can go. */}
+                  <button
+                    type="button"
+                    onMouseDown={e => { e.preventDefault(); e.stopPropagation(); askToDelete(skill) }}
+                    onClick={() => askToDelete(skill)}
+                    aria-label={`Delete ${skill.name}`}
+                    title="Delete this skill"
+                    className="shrink-0 -m-1 p-1 text-muted-text hover:text-red-600"
+                  >
+                    <TrashIcon />
+                  </button>
                 </>
               )}
             </li>
@@ -219,6 +255,14 @@ export default function ConfidenceSkillsField({ value, onChange }: Props) {
             </li>
           )}
         </ul>
+      )}
+      {deletingSkill && (
+        <DeleteSkillDialog
+          skill={deletingSkill}
+          otherSkills={allSkills.filter(s => s.id !== deletingSkill.id)}
+          onClose={() => setDeletingSkill(null)}
+          onDeleted={handleDeleted}
+        />
       )}
     </div>
   )
