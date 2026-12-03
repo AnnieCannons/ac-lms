@@ -16,6 +16,7 @@ export default function DatePickerField({
   minDate,
   maxDate,
   disabled = false,
+  markToday = false,
 }: {
   label?: string
   value: string
@@ -30,6 +31,9 @@ export default function DatePickerField({
   minDate?: Date
   maxDate?: Date
   disabled?: boolean
+  // Draws a ring around today's date so it is easy to find, even when today itself can't be picked (it stays at full
+  // strength instead of fading like other unavailable days).
+  markToday?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0 })
@@ -164,7 +168,9 @@ export default function DatePickerField({
                   day: 'w-9 h-9',
                   day_button: 'w-full h-full flex items-center justify-center rounded-lg text-sm text-dark-text hover:bg-teal-light hover:text-teal-primary transition-colors',
                   selected: '[&>button]:bg-teal-primary [&>button]:text-white [&>button]:hover:bg-teal-primary [&>button]:hover:text-white',
-                  today: '[&>button]:font-bold [&>button]:text-teal-primary',
+                  today: markToday
+                    ? '!opacity-100 [&>button]:font-bold [&>button]:ring-2 [&>button]:ring-inset [&>button]:ring-teal-primary'
+                    : '[&>button]:font-bold [&>button]:text-teal-primary',
                   outside: 'opacity-30',
                   disabled: 'opacity-30 cursor-not-allowed',
                 }}

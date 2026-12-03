@@ -112,6 +112,7 @@ export default function GoalFields({ skillId, skillName, rating, goalState, onGo
             value={goalState.targetDate}
             onChange={val => onGoalChange({ targetDate: val })}
             minDate={addDays(new Date(), 1)}
+            markToday
             disabled={disabled}
           />
 

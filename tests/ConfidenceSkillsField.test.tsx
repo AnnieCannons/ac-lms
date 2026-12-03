@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import ConfidenceSkillsField from '@/components/ui/ConfidenceSkillsField'
@@ -96,5 +96,113 @@ describe('ConfidenceSkillsField', () => {
     // Renaming from the dropdown must not select/tag the skill onto this assignment.
     expect(skillActions.createSkill).not.toHaveBeenCalled()
     expect(screen.queryByLabelText('Remove JS (ES2024)')).not.toBeInTheDocument()
+  })
+
+  describe('keyboard navigation of the suggestions', () => {
+    const FOUR: ConfidenceSkill[] = [
+      { id: '1', name: 'Alpha' }, { id: '2', name: 'Bravo' }, { id: '3', name: 'Charlie' }, { id: '4', name: 'Delta' },
+    ]
+    const highlighted = () =>
+      screen.getAllByRole('listitem').map((li, i) => (li.className.includes('bg-teal-light') ? i : -1)).filter(i => i >= 0)
+
+    it('the down arrow moves one suggestion at a time, not always to the second', async () => {
+      vi.mocked(skillActions.listSkills).mockResolvedValue({ error: null, skills: FOUR })
+      const user = userEvent.setup()
+      render(<Harness />)
+      const input = await screen.findByPlaceholderText('Type to search or create a skill…')
+      await user.click(input)
+      expect(highlighted()).toEqual([0])
+      await user.keyboard('{ArrowDown}')
+      expect(highlighted()).toEqual([1])
+      await user.keyboard('{ArrowDown}')
+      expect(highlighted()).toEqual([2])
+      await user.keyboard('{ArrowDown}')
+      expect(highlighted()).toEqual([3])
+      // stops at the last one
+      await user.keyboard('{ArrowDown}')
+      expect(highlighted()).toEqual([3])
+    })
+
+    it('the up arrow moves back one at a time and stops at the first', async () => {
+      vi.mocked(skillActions.listSkills).mockResolvedValue({ error: null, skills: FOUR })
+      const user = userEvent.setup()
+      render(<Harness />)
+      const input = await screen.findByPlaceholderText('Type to search or create a skill…')
+      await user.click(input)
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowUp}')
+      expect(highlighted()).toEqual([2])
+      await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}')
+      expect(highlighted()).toEqual([0])
+    })
+
+    it('Enter adds the suggestion that is highlighted, not the first or second', async () => {
+      vi.mocked(skillActions.listSkills).mockResolvedValue({ error: null, skills: FOUR })
+      const user = userEvent.setup()
+      render(<Harness />)
+      const input = await screen.findByPlaceholderText('Type to search or create a skill…')
+      await user.click(input)
+      await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+      expect(await screen.findByLabelText('Remove Charlie')).toBeInTheDocument()
+    })
+
+    it('opens the list with the first suggestion highlighted when the down arrow is pressed while it is closed', async () => {
+      vi.mocked(skillActions.listSkills).mockResolvedValue({ error: null, skills: FOUR })
+      const user = userEvent.setup()
+      render(<Harness />)
+      const input = await screen.findByPlaceholderText('Type to search or create a skill…')
+      await user.click(input)
+      await user.keyboard('{Escape}')
+      expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+      await user.keyboard('{ArrowDown}')
+      expect(highlighted()).toEqual([0])
+    })
+  })
+
+  describe('creating a skill from the keyboard when other skills match what was typed', () => {
+    const SKILLS: ConfidenceSkill[] = [{ id: '1', name: 'GitHub' }, { id: '2', name: 'Gitlab' }]
+    const highlighted = () =>
+      screen.getAllByRole('listitem').map((li, i) => (li.className.includes('bg-teal-light') ? i : -1)).filter(i => i >= 0)
+
+    it('the down arrow reaches the Create row after the matching suggestions, and Enter creates the typed name', async () => {
+      vi.mocked(skillActions.listSkills).mockResolvedValue({ error: null, skills: SKILLS })
+      vi.mocked(skillActions.createSkill).mockResolvedValue({ error: null, skill: { id: '9', name: 'Git' } })
+      const user = userEvent.setup()
+      render(<Harness />)
+      const input = await screen.findByPlaceholderText('Type to search or create a skill…')
+      await user.type(input, 'Git')
+      expect(screen.getAllByRole('listitem')).toHaveLength(3) // GitHub, Gitlab, + Create "Git"
+      await user.keyboard('{ArrowDown}{ArrowDown}')
+      expect(highlighted()).toEqual([2])
+      await user.keyboard('{ArrowDown}') // stops on the Create row
+      expect(highlighted()).toEqual([2])
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(skillActions.createSkill).toHaveBeenCalledWith('Git'))
+      expect(await screen.findByLabelText('Remove Git')).toBeInTheDocument()
+    })
+
+    it('Enter without moving still adds the first matching suggestion, as before', async () => {
+      vi.mocked(skillActions.listSkills).mockResolvedValue({ error: null, skills: SKILLS })
+      const user = userEvent.setup()
+      render(<Harness />)
+      const input = await screen.findByPlaceholderText('Type to search or create a skill…')
+      await user.type(input, 'Git{Enter}')
+      expect(await screen.findByLabelText('Remove GitHub')).toBeInTheDocument()
+      expect(skillActions.createSkill).not.toHaveBeenCalled()
+    })
+  })
+
+  it('pressing the mouse down on a suggestion\'s rename pencil starts the rename without needing a click, and does not select the skill', async () => {
+    // Safari and Firefox on a Mac do not focus a button on click, so the search box loses focus on mouse-down
+    // and the list closes before a click can arrive. The pencil must act on mouse-down and keep the focus.
+    const user = userEvent.setup()
+    render(<Harness />)
+    const input = await screen.findByPlaceholderText('Type to search or create a skill…')
+    await user.type(input, 'java')
+    const pencil = await screen.findByLabelText('Rename JavaScript')
+    const notPrevented = fireEvent.mouseDown(pencil)
+    expect(notPrevented).toBe(false) // default prevented: the search box keeps focus
+    expect(await screen.findByDisplayValue('JavaScript')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Remove JavaScript')).not.toBeInTheDocument()
+    expect(skillActions.renameSkill).not.toHaveBeenCalled()
   })
 })

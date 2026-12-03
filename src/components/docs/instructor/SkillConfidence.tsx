@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { DocAccordion, type DocAccordionItem } from '@/components/docs/DocAccordion'
-import { DocH3, DocP, DocList, DocNote, DocTip, DocStep } from '@/components/docs/DocComponents'
+import { DocH3, DocP, DocList, DocNote, DocStep } from '@/components/docs/DocComponents'
 
 const items: DocAccordionItem[] = [
   {
@@ -29,8 +29,7 @@ const items: DocAccordionItem[] = [
         <DocH3>Who can use it</DocH3>
         <DocList>
           <li>Admins, instructors and staff can open it. TAs cannot.</li>
-          <li>It is read-only. You cannot answer questions, set goals or change ratings for a student.</li>
-          <li>It covers the skills tagged on this course, and only students who are currently enrolled in it.</li>
+          <li>It is read-only: you cannot answer questions, set goals or change ratings for a student. It covers the skills tagged on this course and the students currently enrolled in it.</li>
         </DocList>
         <DocNote>
           Students are told that their ratings and goals are not part of their grades.
@@ -52,11 +51,8 @@ const items: DocAccordionItem[] = [
           <li><strong>Distribution</strong> — ten bars, one for each rating from 1 to 10. Hover over or focus on a bar to see how many students chose it.</li>
         </DocList>
         <DocP>
-          Use <strong>Skills</strong> to narrow the cards to one or more skills, and <strong>Sort</strong> to change their order.
+          Use <strong>Skills</strong> to narrow the cards and <strong>Sort</strong> to change their order. With a keyboard, <strong>Tab</strong> reaches a card&apos;s bars as a single stop, and the <strong>arrow keys</strong>, <strong>Home</strong> or <strong>End</strong> move between them.
         </DocP>
-        <DocTip>
-          Using a keyboard? Press <strong>Tab</strong> to reach a card&apos;s bars as a single stop, then the <strong>arrow keys</strong>, <strong>Home</strong> or <strong>End</strong> to move between them.
-        </DocTip>
         <DocNote>
           A single average can hide a few students who feel quite differently from the rest. The distribution bars are there to show that spread.
         </DocNote>
@@ -73,8 +69,7 @@ const items: DocAccordionItem[] = [
         </DocP>
         <DocStep number={1}>Open the <strong>By student</strong> tab.</DocStep>
         <DocStep number={2}>Find the student. Scroll the list, or use <strong>Student</strong> to pick one. <strong>Skills</strong> narrows what is shown, and <strong>Sort</strong> orders the list.</DocStep>
-        <DocStep number={3}>Click the student&apos;s row to open it. <strong>Expand all</strong> and <strong>Collapse all</strong> open or close every row.</DocStep>
-        <DocStep number={4}>Open <strong>Skills</strong> to see each skill they have rated, or <strong>What tends to help this student</strong> to see their own patterns.</DocStep>
+        <DocStep number={3}>Click the student&apos;s row to open it (<strong>Expand all</strong> and <strong>Collapse all</strong> open or close every row), then open <strong>Skills</strong> to see each skill they have rated, or <strong>What tends to help this student</strong> for their own patterns.</DocStep>
         <DocP>For each skill, you see the same card the student sees on their own page:</DocP>
         <DocList>
           <li>A chart of their ratings over time, with a marker where a new course&apos;s ratings begin and a dashed line for their goal.</li>
@@ -82,16 +77,13 @@ const items: DocAccordionItem[] = [
           <li>Earlier goals, and what helped them reach the ones they reached. An answer they have not given yet shows as &ldquo;Not answered yet&rdquo;, which is not a shortfall.</li>
           <li>A dated list of every rating, with the assignment and course it was given on.</li>
         </DocList>
-        <DocP>
-          A skill whose latest rating is 10 shows &ldquo;You&apos;re maintaining this rating&rdquo;. If the student later picks a lower rating, it goes back to working toward a goal, and no history is ever hidden.
-        </DocP>
         <DocH3>Earlier courses</DocH3>
         <DocP>
-          If a student rated the same skill in another course, those ratings appear on the same chart, labeled <strong>Earlier course (read-only)</strong>. This is shown only for skills tagged on this course. It is context for you and is never counted in the class overview.
+          If a student rated the same skill in another course, those ratings appear on the same chart, labeled <strong>Earlier course (read-only)</strong>. They are context only and never counted in the class overview.
         </DocP>
         <DocH3>Students with no ratings</DocH3>
         <DocP>
-          A student who has not rated any skill on this course is listed with &ldquo;No ratings yet&rdquo;, so you can tell &ldquo;hasn&apos;t rated&rdquo; apart from &ldquo;not shown&rdquo;. It can simply mean they have not turned in a tagged assignment yet, they turned it in before the skill was tagged, or they chose not to rate, since ratings are optional. It says nothing about how the student is doing.
+          A student with no ratings on this course is listed as &ldquo;No ratings yet&rdquo;. It can simply mean they have not turned in a tagged assignment yet, they turned it in before the skill was tagged, or they chose not to rate, since ratings are optional. It says nothing about how the student is doing.
         </DocP>
       </>
     ),
@@ -109,16 +101,12 @@ const items: DocAccordionItem[] = [
           <li>The line at the top says how many answers the counts are based on, and from how many students.</li>
           <li>One goal can name several methods, so the counts are not meant to add up to the number of goals.</li>
           <li>Write-ins and &ldquo;Other&rdquo; answers are grouped under a single <strong>Other</strong>. The text students write is never shown here.</li>
-          <li>Use <strong>Skills</strong> to look at one or more skills. The Student filter does not apply, so this tab always covers the whole class.</li>
         </DocList>
         <DocP>
           Each student&apos;s own patterns are on the <strong>By student</strong> tab, under <strong>What tends to help this student</strong>.
         </DocP>
         <DocNote>
-          Patterns describe what students say went along with their progress. They do not prove that a method caused it, and they should not be used to rank methods or compare students.
-        </DocNote>
-        <DocNote>
-          The class view never names students. In a small group, though, a count of one can still be a single student&apos;s answer, so share class patterns with care.
+          Patterns describe what students say went along with their progress. They do not prove that a method caused it, and they should not be used to rank methods or compare students. The class view never names students, but in a small group a count of one can still be a single student&apos;s answer, so share it with care.
         </DocNote>
       </>
     ),
@@ -131,8 +119,6 @@ const items: DocAccordionItem[] = [
         <DocList>
           <li>Ratings are how a student feels, not a measure of what they know or can do. A low rating is a useful place to offer support, not a verdict.</li>
           <li>Confidence naturally goes up and down, and a student may lower a rating for a skill they have not used in a while. That is a normal part of the process.</li>
-          <li>Leaving a rating blank is always allowed, so a missing rating is not a concern in itself.</li>
-          <li>Ratings and goals are not part of grading. They do not appear on the grading page.</li>
         </DocList>
         <DocP>
           To see the rating card as a student does, use{' '}

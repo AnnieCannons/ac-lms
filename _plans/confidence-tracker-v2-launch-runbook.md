@@ -60,6 +60,7 @@ Run **after** testing ends and **before** the flag goes on. The roadmap's pre-la
 
 - The `ZZ` skills (19 at last count, which includes `ZZ Test New Skill`). Deleting a skill cascades to its ratings, progress, history, events, goal outcomes and assignment tags. Use the pattern `ZZ %`, not the older `ZZ P4 Browser%` / `ZZ P6 %` patterns, which miss the newer skill.
 - The coworker-testing assignment `ZZ Test Assignment` (`01ccaf8a-c2a2-4941-bd34-ad0771969230`, Intro to Programming (May 2026), Week 11 Thursday). It is published and visible to real students, so it should come out as soon as testing ends.
+- The four testers' own draft assignments in Week 1, Monday (`zz Arianna test`, `zz Cat test assignment`, `zz Phil test assignment`, `zz Rai test assignment`) and the non-`ZZ` skills they created: `For loops`, `Dot and bracket notation`, `.map`, `sql`, `POST requests`. The cleanup script does not match these, so remove them by hand (the roadmap's checklist has the ids). Never delete `Dot Notation`: four real assignments use it.
 - The test student's (`zHaniyaStudent`) submissions, submission history and checklist ticks on assignments tagged with a `ZZ` skill, and their bell notifications of type `confidence_goal_what_helped`.
 - The test student's own ratings and progress on real skills such as Notion (optional; decide deliberately).
 
