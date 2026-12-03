@@ -27,7 +27,7 @@ One place for everything still open: what is unfinished, what is waiting to be c
 Everything from Phase 2 on is behind `CONFIDENCE_TRACKER_V2_RATINGS_ENABLED`, which is **off in production** and stays off until every phase is complete. Never turn it on without asking first.
 
 ### Next up
-- [ ] Only the real screen-reader check is left, recorded as tried, not done (see [Not yet checked by hand](#not-yet-checked-by-hand)); retry whenever a working screen reader is available. Everything else is done or closed as an accepted gap (see [Checked by hand (done)](#checked-by-hand-done)).
+- [x] Only the real screen-reader check was left, recorded as tried, not done (see [Not yet checked by hand](#not-yet-checked-by-hand)). **Accepted as an open gap by the owner on 2026-12-03**, so it no longer blocks launch; retry whenever a working screen reader is available. Everything else is done or closed as an accepted gap (see [Checked by hand (done)](#checked-by-hand-done)).
 - [x] Tick each check off here and in its phase section as it is done, and refresh [Suggested next step](#suggested-next-step). Done for the accessibility follow-ups on 2026-10-05; still to do as new items are checked.
 - [x] Retire the old Confidence Tracker. **Done (2026-10-09):** data deleted, pages and code removed (PR #185), tables dropped (see [Follow-ups to remember](#follow-ups-to-remember)).
 

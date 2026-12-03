@@ -25,7 +25,7 @@ Local development and production use the same Supabase database. The test data w
 ## Before you start
 
 - [ ] Team testing is finished (it ended 2026-12-03). Every log row in the "Testing Skill Confidence" doc has been read, and anything found is fixed, merged and deployed. The feedback so far is in the roadmap; the one item still open is whether the rating form feels like too much.
-- [ ] The one open hand check, a real screen reader, is done or consciously accepted as open.
+- [x] The one open hand check, a real screen reader, is consciously accepted as open (owner's decision, 2026-12-03): the feature has not been tried with a real screen reader. The Safari and Firefox check of the skill rename pencil and trash icon is also done and was fine (2026-12-03).
 - [ ] Everything intended for launch is merged to `main`, including [PR #241](https://github.com/AnnieCannons/ac-lms/pull/241) (Select all, easier Skip, optional goals) if it is still open. In particular the branch with the cleanup script (`claude/chore/cleanup-confidence-test-data`, commit `6daee9e`) is **not pushed or merged yet**; the script does not exist on `main` until it is.
 - [ ] The roadmap's pre-launch checklist ("Before flipping the flag on in production") has been read start to finish, since it holds the exact test-data lists this runbook relies on.
 
