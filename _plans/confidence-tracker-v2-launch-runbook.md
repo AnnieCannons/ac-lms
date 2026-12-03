@@ -2,7 +2,7 @@
 
 The steps for turning Confidence Tracker v2 on in production, checking it, and turning it off again if needed. It is a checklist to follow on launch day, not a place to record findings; the roadmap ([`confidence-tracker-v2-roadmap.md`](./confidence-tracker-v2-roadmap.md)) stays the record of what was built and checked.
 
-Written 2026-10-07, updated 2026-10-09. Nothing in this file has been run. The launch date is not set: it waits for more testing by the team. **The flag is never turned on without the owner saying so in that moment** (see Step 6).
+Written 2026-10-07, updated 2026-12-03. Nothing in this file has been run. The launch date is not set. Team testing finished on 2026-12-03 and its feedback is recorded in the roadmap; the test data it left behind is listed in Step 3. **The flag is never turned on without the owner saying so in that moment** (see Step 6).
 
 ## What the flag is
 
@@ -24,9 +24,9 @@ Local development and production use the same Supabase database. The test data w
 
 ## Before you start
 
-- [ ] Team testing is finished (the first coworker's log was due Fri 2026-10-09; more testing by the team follows) and every log has been read; anything found is fixed, merged and deployed.
+- [ ] Team testing is finished (it ended 2026-12-03). Every log row in the "Testing Skill Confidence" doc has been read, and anything found is fixed, merged and deployed. The feedback so far is in the roadmap; the one item still open is whether the rating form feels like too much.
 - [ ] The one open hand check, a real screen reader, is done or consciously accepted as open.
-- [ ] Everything intended for launch is merged to `main`. In particular the branch with the cleanup script (`claude/chore/cleanup-confidence-test-data`, commit `f96745a`) is **not pushed or merged yet**; the script does not exist on `main` until it is.
+- [ ] Everything intended for launch is merged to `main`, including [PR #241](https://github.com/AnnieCannons/ac-lms/pull/241) (Select all, easier Skip, optional goals) if it is still open. In particular the branch with the cleanup script (`claude/chore/cleanup-confidence-test-data`, commit `6daee9e`) is **not pushed or merged yet**; the script does not exist on `main` until it is.
 - [ ] The roadmap's pre-launch checklist ("Before flipping the flag on in production") has been read start to finish, since it holds the exact test-data lists this runbook relies on.
 
 ## Step 1 — Confirm the flag is off in production
@@ -60,9 +60,13 @@ Run **after** testing ends and **before** the flag goes on. The roadmap's pre-la
 
 - The `ZZ` skills (19 at last count, which includes `ZZ Test New Skill`). Deleting a skill cascades to its ratings, progress, history, events, goal outcomes and assignment tags. Use the pattern `ZZ %`, not the older `ZZ P4 Browser%` / `ZZ P6 %` patterns, which miss the newer skill.
 - The coworker-testing assignment `ZZ Test Assignment` (`01ccaf8a-c2a2-4941-bd34-ad0771969230`, Intro to Programming (May 2026), Week 11 Thursday). It is published and visible to real students, so it should come out as soon as testing ends.
-- The four testers' own draft assignments in Week 1, Monday (`zz Arianna test`, `zz Cat test assignment`, `zz Phil test assignment`, `zz Rai test assignment`) and the non-`ZZ` skills they created: `For loops`, `Dot and bracket notation`, `.map`, `sql`, `POST requests`. The cleanup script does not match these, so remove them by hand (the roadmap's checklist has the ids). Never delete `Dot Notation`: four real assignments use it.
-- The test student's (`zHaniyaStudent`) submissions, submission history and checklist ticks on assignments tagged with a `ZZ` skill, and their bell notifications of type `confidence_goal_what_helped`.
-- The test student's own ratings and progress on real skills such as Notion (optional; decide deliberately).
+- **Unpublish the four testers' assignments first, as soon as testing is over.** They are in Week 1, Monday of Intro to Programming (May 2026): `zz Arianna test`, `zz Cat test assignment`, `zz Phil test assignment`, `zz Rai test assignment`. The testers published them (marked Optional) so the test student could open them, which means real students on that course can see them until they are unpublished or removed. Their log says the test student submitted to the Cat, Phil and Rai ones and to Arianna's, so each has a submission, submission history, checklist ticks, ratings and goals that come out with it.
+- The testers' non-`ZZ` skills: `For loops`, `Dot and bracket notation`, `.map`, `sql`, `POST requests`. The cleanup script does not match them, and the new skill delete (the trash icon in the tagging dropdown) refuses any skill a student has rated, which now includes `For loops`, `.map` and `POST requests` through the test student's ratings. So: delete the unrated ones (`sql`, `Dot and bracket notation`) with the trash icon or by hand; for the rated ones, remove the test student's ratings first, or delete by hand in SQL after reading each skill's rating rows. The roadmap's checklist has the ids. Never delete `Dot Notation`: four real assignments use it, so only remove its tag from the test assignments.
+- The published assignment titled `testing` in Week 11: Projects and Wrap-Up, Monday (`2c974819-33c1-430d-9123-a4730cb1d04a`). Owner unknown. Ask who made it before touching it.
+- The test student's (`zHaniyaStudent`) submissions, submission history and checklist ticks on assignments tagged with a `ZZ` skill or used by the testers, their goals, and their bell notifications of type `confidence_goal_what_helped` (the My Skill Confidence page showed 3 reached goals waiting for a "what helped" answer on 2026-12-03).
+- The test student's own ratings and progress on real skills such as Notion (optional; decide deliberately). Decide this before deleting the testers' skills above, since it decides whether the rated ones can go through the trash icon.
+- **The testers' local setup.** Each tester put the live database's `service_role` key in a `.env.local` on their own machine. Ask them to delete it. Whether to rotate the key is the owner's call: it is one key for the whole project, so rotating also means updating Vercel and everyone's real `.env.local`.
+- The "Testing Skill Confidence" doc is a record of what testers did, and also names the Supabase project. Keep it until cleanup is checked, then decide whether to archive it.
 
 How:
 
