@@ -26,7 +26,7 @@ Local development and production use the same Supabase database. The test data w
 
 - [ ] Team testing is finished (it ended 2026-12-03). Every log row in the "Testing Skill Confidence" doc has been read, and anything found is fixed, merged and deployed. The feedback so far is in the roadmap; the one item still open is whether the rating form feels like too much.
 - [x] The one open hand check, a real screen reader, is consciously accepted as open (owner's decision, 2026-12-03): the feature has not been tried with a real screen reader. The Safari and Firefox check of the skill rename pencil and trash icon is also done and was fine (2026-12-03).
-- [ ] Everything intended for launch is merged to `main`, including [PR #241](https://github.com/AnnieCannons/ac-lms/pull/241) (Select all, easier Skip, optional goals) if it is still open. In particular the branch with the cleanup script (`claude/chore/cleanup-confidence-test-data`, commit `6daee9e`) is **not pushed or merged yet**; the script does not exist on `main` until it is.
+- [ ] Everything intended for launch is merged to `main`, including [PR #241](https://github.com/AnnieCannons/ac-lms/pull/241) (Select all, easier Skip, optional goals) if it is still open. The cleanup script is already on `main` ([PR #242](https://github.com/AnnieCannons/ac-lms/pull/242)).
 - [ ] The roadmap's pre-launch checklist ("Before flipping the flag on in production") has been read start to finish, since it holds the exact test-data lists this runbook relies on.
 
 ## Step 1 — Confirm the flag is off in production
@@ -36,6 +36,8 @@ Local development and production use the same Supabase database. The test data w
 3. Check the live site as a student: no rating prompt on an assignment submission, no Skill Confidence link in the student sidebar, and `/student/skill-confidence` shows "not found".
 
 The roadmap records the flag as off as of 2026-09-29. It cannot be read from the repo, so it has to be checked here.
+
+**Status: checked 2026-12-03, the flag is off in production.** The owner checked the live site instead of the Vercel settings (the pages only show when the flag is on, so this shows what students get): the Skill Confidence page is not found. The Vercel setting itself was not read. Check again right before launch, since the flag has to stay off until the owner says otherwise.
 
 ## Step 2 — Apply the migrations in the production database
 
@@ -54,18 +56,19 @@ Migrations are applied by hand: paste each file into the Supabase Dashboard's SQ
 
 If production is the same Supabase project as local development (the roadmap says it is), most of these are already in place; the point of this step is to confirm that, not to assume it.
 
+**Status: checked 2026-12-03, nothing left to apply.** The owner confirmed production uses the same Supabase project as local development (`lwbszbkkoaynjaljewgk`). A read-only check of that database found every object from the table above in place: the skills and tag tables, ratings, progress, goal history and skill events, goal outcomes, `notifications.cleared_at`, the two dropped reminder columns gone, the old tracker tables gone, a saved "what helped" answer with no goal link (so `20261005` is applied), and rows written by the history trigger. It looks for tables, columns and the trigger's output only; it does not show row-level security rules or grants, which the app's own actions already exercise. Rerun that check if a migration is added before launch.
+
 ## Step 3 — Remove the test data
 
-**Status: the data cleanup was done on 2026-12-03, by hand with the owner's OK at each step; four follow-ups are still open.** What happened and what is left, so it can be checked later:
+**Status: the data cleanup was done on 2026-12-03, by hand with the owner's OK at each step; one follow-up is still open.** What happened and what is left, so it can be checked later:
 
 - [x] Ran `cleanup-confidence-test-data.ts --execute` (without `--include-test-student-ratings`). It deleted the 19 `ZZ` skills and, with them, 171 ratings (including 54 on 12 real student accounts: demo ratings only, all on `ZZ` skills, dated 2026-09-09 to 2026-09-26; no real submissions, goals or progress were touched), 19 progress rows, 27 goal-history rows, 8 skill events, 14 "what helped" answers and 47 tags. It also deleted the test student's 15 submissions with 18 history entries and 50 checklist ticks, and 6 bell reminders, and moved `ZZ Test Assignment` to the trash. A second report found nothing left. The JSON backup is in `~/confidence-cleanup-backups/` on the owner's machine (it holds student data: keep it private, and outside the repo).
 - [x] Unpublished the four testers' assignments, deleted the test student's one submission on `zz Cat test assignment` (it had no `ZZ` tag, so the script missed it), and deleted the test student's 7 ratings on the tester assignments with the progress, goal history and "what helped" rows that came from them (including their one rating of `Dot Notation`). No backup was made for these, by choice.
 - [x] Deleted the test student's last rating, on `Notion` ("Creating your Notion workspace"), with its progress row. The skill `Notion` stays.
 - [x] Moved the four tester assignments to the trash and deleted `For loops`, `Dot and bracket notation`, `.map`, `sql` and `POST requests` (nobody had rated them, and all 6 tags were on those assignments). `Dot Notation` was kept.
 - [x] Moved the unowned `testing` assignment (`2c974819-33c1-430d-9123-a4730cb1d04a`, published, required, past due) to the trash. Nobody could say who made it.
-- [ ] The testers' `.env.local` files: ask them to delete them, and decide whether to rotate the `service_role` key (the owner's call).
-- [ ] Archive the "Testing Skill Confidence" doc once cleanup is checked.
-- [ ] Get the cleanup script onto `main` (this branch is local and unpushed).
+- [x] The testers' `.env.local` files and rotating the `service_role` key: **skipped by the owner on 2026-12-03.** The key was not rotated and the testers were not asked to delete their copies, so it is still on their machines. Revisit if any of them leaves the project or loses a laptop.
+- [x] The cleanup script is on `main` ([PR #242](https://github.com/AnnieCannons/ac-lms/pull/242), merged 2026-12-03).
 - [ ] Before launch, run the report again: anything new written after this date, or by a real student, needs a fresh look.
 
 The list below is what the cleanup covered, kept for reference and for any rerun.
@@ -80,7 +83,7 @@ Run **after** testing ends and **before** the flag goes on. The roadmap's pre-la
 - The test student's (`zHaniyaStudent`) submissions, submission history and checklist ticks on assignments tagged with a `ZZ` skill or used by the testers, their goals, and their bell notifications of type `confidence_goal_what_helped` (the My Skill Confidence page showed 3 reached goals waiting for a "what helped" answer on 2026-12-03).
 - The test student's own ratings and progress on real skills such as Notion (optional; decide deliberately). Decide this before deleting the testers' skills above, since it decides whether the rated ones can go through the trash icon.
 - **The testers' local setup.** Each tester put the live database's `service_role` key in a `.env.local` on their own machine. Ask them to delete it. Whether to rotate the key is the owner's call: it is one key for the whole project, so rotating also means updating Vercel and everyone's real `.env.local`.
-- The "Testing Skill Confidence" doc is a record of what testers did, and also names the Supabase project. Keep it until cleanup is checked, then decide whether to archive it.
+- The "Testing Skill Confidence" doc is a record of what testers did. It names the Supabase project, whose URL is public anyway, and holds no keys or logins. Leaving it as it is (owner's decision, 2026-12-03).
 
 How:
 
