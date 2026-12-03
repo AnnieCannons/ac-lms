@@ -133,12 +133,13 @@ export default function ConfidenceRatingPrompt({ skills, value, onChange, goals,
               <p className="text-xs font-semibold text-muted-text uppercase tracking-wide">
                 Set a goal for this skill?
               </p>
+              <span className="text-xs font-normal text-muted-text">Optional</span>
               {goalState?.goal != null && (
                 <button
                   type="button"
                   disabled={disabled}
                   onClick={() => onGoalChange(skill.id, null)}
-                  className="text-xs text-muted-text hover:text-red-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="ml-auto px-3 py-1 rounded-lg border border-teal-primary text-xs font-semibold text-teal-primary hover:bg-teal-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Skip
                 </button>
