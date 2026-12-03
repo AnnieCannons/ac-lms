@@ -308,6 +308,19 @@ describe('ConfidenceRatingPrompt', () => {
       expect(onGoalChange).toHaveBeenCalledWith('skill-a', null)
     })
 
+    it('says the goal is optional, so a student knows they can leave it', () => {
+      render(
+        <ConfidenceRatingPrompt
+          skills={NEW_SKILLS}
+          value={{ 'skill-a': 5 }}
+          onChange={vi.fn()}
+          goals={{}}
+          onGoalChange={vi.fn()}
+        />
+      )
+      expect(screen.getByText('Optional')).toBeInTheDocument()
+    })
+
     it('clicking "Skip" clears the goal without affecting the rating', async () => {
       const user = userEvent.setup()
       const onChange = vi.fn()
