@@ -10,10 +10,13 @@ export interface SkillOption {
 // Searchable dropdown that lets a student tick several skills. Selected skills show as
 // removable chips inside the field; the list stays open while picking so several can be
 // chosen in a row.
-export default function SkillMultiSelect({ label, placeholder, options, selectedIds, onChange, inlineLabel = false }: {
+export default function SkillMultiSelect({ label, placeholder, options, selectedIds, onChange, inlineLabel = false, selectAll = false }: {
   label: string
   // Put the label to the left of the field (as the other filters do) instead of above it.
   inlineLabel?: boolean
+  // Adds a first row that ticks every skill (or clears them once all are ticked). Hidden while searching, and
+  // when there is only one skill. Off for filters where "nothing picked" already means everything.
+  selectAll?: boolean
   placeholder: string
   options: SkillOption[]
   selectedIds: string[]
@@ -33,6 +36,16 @@ export default function SkillMultiSelect({ label, placeholder, options, selected
     return q ? options.filter(o => o.name.toLowerCase().includes(q)) : options
   }, [options, query])
   const selected = useMemo(() => new Set(selectedIds), [selectedIds])
+  const showSelectAll = selectAll && options.length > 1 && query.trim() === ''
+  const allOn = options.length > 0 && options.every(o => selected.has(o.id))
+  // Row 0 is the Select all row when it shows; skills follow. `active` counts rows, so keyboard and mouse share it.
+  const offset = showSelectAll ? 1 : 0
+  const rowCount = filtered.length + offset
+  const toggleAll = () => onChange(allOn ? [] : options.map(o => o.id))
+  const activateRow = (row: number) => { if (showSelectAll && row === 0) toggleAll(); else if (filtered[row - offset]) toggle(filtered[row - offset].id) }
+  const activeOptionId = !open || rowCount === 0 ? undefined
+    : showSelectAll && active === 0 ? `${uid}-opt-all`
+    : filtered[active - offset] ? `${uid}-opt-${filtered[active - offset].id}` : undefined
 
   useEffect(() => {
     if (!open) return
@@ -54,13 +67,13 @@ export default function SkillMultiSelect({ label, placeholder, options, selected
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       if (!open) setOpen(true)
-      else setActive(i => Math.min(i + 1, filtered.length - 1))
+      else setActive(i => Math.min(i + 1, rowCount - 1))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActive(i => Math.max(i - 1, 0))
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      if (open && filtered[active]) toggle(filtered[active].id)
+      if (open && active < rowCount) activateRow(active)
       else setOpen(true)
     } else if (e.key === 'Escape') {
       setOpen(false)
@@ -106,7 +119,7 @@ export default function SkillMultiSelect({ label, placeholder, options, selected
             aria-expanded={open}
             aria-controls={listId}
             aria-autocomplete="list"
-            aria-activedescendant={open && filtered[active] ? `${uid}-opt-${filtered[active].id}` : undefined}
+            aria-activedescendant={activeOptionId}
             autoComplete="off"
             value={query}
             placeholder={selectedIds.length === 0 ? placeholder : 'Search skills…'}
@@ -125,6 +138,22 @@ export default function SkillMultiSelect({ label, placeholder, options, selected
             aria-label={label}
             className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-border bg-surface py-1 shadow-lg"
           >
+            {showSelectAll && (
+              <li
+                id={`${uid}-opt-all`}
+                role="option"
+                aria-selected={allOn}
+                onMouseDown={e => e.preventDefault()}
+                onClick={toggleAll}
+                onMouseEnter={() => setActive(0)}
+                className={`flex cursor-pointer items-center gap-2 border-b border-border px-3 py-2 text-sm font-medium text-dark-text ${active === 0 ? 'bg-background' : ''}`}
+              >
+                <span aria-hidden="true" className={`flex h-4 w-4 items-center justify-center rounded border text-[10px] ${allOn ? 'bg-teal-primary border-teal-primary text-white' : 'border-border'}`}>
+                  {allOn ? '✓' : ''}
+                </span>
+                {allOn ? 'Clear all' : 'Select all'}
+              </li>
+            )}
             {filtered.length === 0 ? (
               <li role="presentation" className="px-3 py-2 text-sm text-muted-text">No skills match &ldquo;{query}&rdquo;</li>
             ) : filtered.map((o, i) => {
@@ -137,8 +166,8 @@ export default function SkillMultiSelect({ label, placeholder, options, selected
                   aria-selected={on}
                   onMouseDown={e => e.preventDefault()}
                   onClick={() => toggle(o.id)}
-                  onMouseEnter={() => setActive(i)}
-                  className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm text-dark-text ${i === active ? 'bg-background' : ''}`}
+                  onMouseEnter={() => setActive(i + offset)}
+                  className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm text-dark-text ${i + offset === active ? 'bg-background' : ''}`}
                 >
                   <span aria-hidden="true" className={`flex h-4 w-4 items-center justify-center rounded border text-[10px] ${on ? 'bg-teal-primary border-teal-primary text-white' : 'border-border'}`}>
                     {on ? '✓' : ''}

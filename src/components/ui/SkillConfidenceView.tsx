@@ -44,6 +44,7 @@ function SkillSection({ id, title, description, selectLabel, placeholder, emptyC
           <SkillMultiSelect
             label={selectLabel}
             placeholder={placeholder}
+            selectAll
             options={trends.map(t => ({ id: t.skillId, name: t.name }))}
             selectedIds={selectedIds.filter(sid => trends.some(t => t.skillId === sid))}
             onChange={onChange}
