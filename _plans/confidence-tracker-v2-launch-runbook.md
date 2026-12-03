@@ -2,7 +2,7 @@
 
 The steps for turning Confidence Tracker v2 on in production, checking it, and turning it off again if needed. It is a checklist to follow on launch day, not a place to record findings; the roadmap ([`confidence-tracker-v2-roadmap.md`](./confidence-tracker-v2-roadmap.md)) stays the record of what was built and checked.
 
-Written 2026-10-07, updated 2026-12-03. Nothing in this file has been run. The launch date is not set. Team testing finished on 2026-12-03 and its feedback is recorded in the roadmap; the test data it left behind is listed in Step 3. **The flag is never turned on without the owner saying so in that moment** (see Step 6).
+Written 2026-10-07, updated 2026-12-03. Step 3 (test data) was run on 2026-12-03; nothing else in this file has been run. The launch date is not set. Team testing finished on 2026-12-03 and its feedback is recorded in the roadmap; the test data it left behind is listed in Step 3. **The flag is never turned on without the owner saying so in that moment** (see Step 6).
 
 ## What the flag is
 
@@ -55,6 +55,20 @@ Migrations are applied by hand: paste each file into the Supabase Dashboard's SQ
 If production is the same Supabase project as local development (the roadmap says it is), most of these are already in place; the point of this step is to confirm that, not to assume it.
 
 ## Step 3 — Remove the test data
+
+**Status: the data cleanup was done on 2026-12-03, by hand with the owner's OK at each step; four follow-ups are still open.** What happened and what is left, so it can be checked later:
+
+- [x] Ran `cleanup-confidence-test-data.ts --execute` (without `--include-test-student-ratings`). It deleted the 19 `ZZ` skills and, with them, 171 ratings (including 54 on 12 real student accounts: demo ratings only, all on `ZZ` skills, dated 2026-09-09 to 2026-09-26; no real submissions, goals or progress were touched), 19 progress rows, 27 goal-history rows, 8 skill events, 14 "what helped" answers and 47 tags. It also deleted the test student's 15 submissions with 18 history entries and 50 checklist ticks, and 6 bell reminders, and moved `ZZ Test Assignment` to the trash. A second report found nothing left. The JSON backup is in `~/confidence-cleanup-backups/` on the owner's machine (it holds student data: keep it private, and outside the repo).
+- [x] Unpublished the four testers' assignments, deleted the test student's one submission on `zz Cat test assignment` (it had no `ZZ` tag, so the script missed it), and deleted the test student's 7 ratings on the tester assignments with the progress, goal history and "what helped" rows that came from them (including their one rating of `Dot Notation`). No backup was made for these, by choice.
+- [x] Deleted the test student's last rating, on `Notion` ("Creating your Notion workspace"), with its progress row. The skill `Notion` stays.
+- [x] Moved the four tester assignments to the trash and deleted `For loops`, `Dot and bracket notation`, `.map`, `sql` and `POST requests` (nobody had rated them, and all 6 tags were on those assignments). `Dot Notation` was kept.
+- [x] Moved the unowned `testing` assignment (`2c974819-33c1-430d-9123-a4730cb1d04a`, published, required, past due) to the trash. Nobody could say who made it.
+- [ ] The testers' `.env.local` files: ask them to delete them, and decide whether to rotate the `service_role` key (the owner's call).
+- [ ] Archive the "Testing Skill Confidence" doc once cleanup is checked.
+- [ ] Get the cleanup script onto `main` (this branch is local and unpushed).
+- [ ] Before launch, run the report again: anything new written after this date, or by a real student, needs a fresh look.
+
+The list below is what the cleanup covered, kept for reference and for any rerun.
 
 Run **after** testing ends and **before** the flag goes on. The roadmap's pre-launch checklist has the full lists; the short version:
 
