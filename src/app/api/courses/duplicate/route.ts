@@ -84,6 +84,11 @@ export async function POST(req: NextRequest) {
 
   // ── DATE SHIFT ───────────────────────────────────────────────────────────
 
+  // A new start date is required so a copy never keeps the old cohort's due dates.
+  if (!newStartDate || !(sourceStartDate ?? sourceCourse.start_date)) {
+    return NextResponse.json({ error: 'Original and new start dates are required to duplicate a course.' }, { status: 400 })
+  }
+
   let shiftMs = 0
   let datesShifted = false
 
