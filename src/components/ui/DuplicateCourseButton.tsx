@@ -177,15 +177,15 @@ export default function DuplicateCourseButton({
               </div>
 
               <div className="flex flex-col gap-4 bg-background rounded-xl border border-border p-4">
-                <p className="text-xs font-semibold text-muted-text uppercase tracking-wide">Date Shifting <span className="normal-case font-normal">(optional)</span></p>
+                <p className="text-xs font-semibold text-muted-text uppercase tracking-wide">Date Shifting <span className="normal-case font-normal">(required)</span></p>
                 <div>
-                  <DatePickerField label="Original Start Date" value={sourceStart} onChange={setSourceStart} />
+                  <DatePickerField label="Original Start Date *" value={sourceStart} onChange={setSourceStart} />
                   <p className="text-xs text-muted-text mt-1">When did the original course start?</p>
                 </div>
                 <div>
-                  <DatePickerField label="New Start Date" value={startDate} onChange={setStartDate} dropUp />
+                  <DatePickerField label="New Start Date *" value={startDate} onChange={setStartDate} dropUp />
                   <p className="text-xs text-muted-text mt-1">
-                    Due dates will shift by the difference between the two dates.
+                    Every due date shifts by the difference between the two dates. Pick the same weekday as the original start so due dates keep their weekday.
                   </p>
                 </div>
               </div>
@@ -246,7 +246,7 @@ export default function DuplicateCourseButton({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting || !name.trim() || !code.trim()}
+                  disabled={submitting || !name.trim() || !code.trim() || !sourceStart || !startDate}
                   className="bg-teal-primary text-white text-sm font-semibold px-5 py-2 rounded-full hover:opacity-90 disabled:opacity-50 transition-opacity"
                 >
                   {submitting ? "Duplicating…" : "Duplicate Course →"}
