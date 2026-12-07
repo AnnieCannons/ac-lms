@@ -469,25 +469,36 @@ export function ReadinessTrendChart({ history }: { history: ReadinessHistoryPoin
     return <p className="text-sm text-muted-text py-2">Your trend line appears after a couple weeks of data.</p>
   }
 
-  // Indexed by the course's actual calendar week number (not array position),
-  // so a skipped break week (e.g. Thanksgiving -- see isWeekOnFullBreak in
-  // readiness.ts) shows as a real gap instead of silently renumbering every
-  // week after it.
-  const byWeekNumber = new Map(scored.map(h => [h.weekNumber, h]))
-  const totalSlots = Math.max(...scored.map(h => h.weekNumber), MIN_WEEK_SLOTS)
-  const data: TrendPoint[] = Array.from({ length: totalSlots }, (_, i) => {
-    const weekNumber = i + 1
-    const h = byWeekNumber.get(weekNumber)
-    return {
-      week: String(weekNumber),
-      score: h ? (h.score as number) : null,
-      missing: h?.missing ?? 0,
-      needsRevision: h?.needsRevision ?? 0,
-      attendancePctMissed: h?.attendancePctMissed ?? null,
-      blocksMissed: h?.blocksMissed ?? null,
-      blocksTotal: h?.blocksTotal ?? null,
-    }
-  })
+  // Only scored weeks get a slot, so a break week with no score (e.g.
+  // Thanksgiving -- see isWeekOnFullBreak in readiness.ts) is left out and the
+  // line runs straight through it. Labels keep the course's real calendar week
+  // number (11, 13, ...) so they still match Class Readiness. Empty future
+  // slots pad a short course out to MIN_WEEK_SLOTS.
+  const scoredPoints: TrendPoint[] = [...scored]
+    .sort((a, b) => a.weekNumber - b.weekNumber)
+    .map(h => ({
+      week: String(h.weekNumber),
+      score: h.score as number,
+      missing: h.missing ?? 0,
+      needsRevision: h.needsRevision ?? 0,
+      attendancePctMissed: h.attendancePctMissed ?? null,
+      blocksMissed: h.blocksMissed ?? null,
+      blocksTotal: h.blocksTotal ?? null,
+    }))
+  const lastWeek = Math.max(...scored.map(h => h.weekNumber))
+  const padding: TrendPoint[] = Array.from(
+    { length: Math.max(0, MIN_WEEK_SLOTS - scoredPoints.length) },
+    (_, i) => ({
+      week: String(lastWeek + i + 1),
+      score: null,
+      missing: 0,
+      needsRevision: 0,
+      attendancePctMissed: null,
+      blocksMissed: null,
+      blocksTotal: null,
+    }),
+  )
+  const data: TrendPoint[] = [...scoredPoints, ...padding]
 
   return (
     <ResponsiveContainer width="100%" height={220}>
