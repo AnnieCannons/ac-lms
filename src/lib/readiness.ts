@@ -164,8 +164,16 @@ async function slackIdsForEmails(emails: (string | null | undefined)[]): Promise
   return [...new Set(ids)]
 }
 
+/** Channel text when a student reaches step 3 (their group DM is separate, so staff watching the channel would otherwise miss it). */
+export function step3ChannelMessage(studentName: string): string {
+  return `${slackEscape(studentName)} has moved to step 3. Staff in the readiness group DM will follow up to get a meeting on the calendar.`
+}
+
 async function sendStep3(admin: AdminClient, studentId: string, courseId: string): Promise<void> {
   const student = await studentContactEmail(admin, studentId)
+  // Post to the channel first so staff see step 3 even if the group DM can't be opened.
+  const channel3 = await courseReadinessChannel(admin, courseId)
+  if (channel3) await slackPostMessage(channel3, step3ChannelMessage(student?.name ?? 'A student'))
   const instructorEmails = await readinessInstructorEmails(admin, courseId)
   const slackIds = await slackIdsForEmails([student?.email, ...STEP3_ALWAYS_EMAILS, ...instructorEmails])
   if (slackIds.length < 2) {
