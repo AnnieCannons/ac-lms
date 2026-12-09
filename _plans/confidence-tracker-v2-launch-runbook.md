@@ -155,6 +155,23 @@ Fast and safe, because the data stays in place.
 
 What this does not do: it deletes nothing. Ratings, goals and answers students saved while it was on stay in the database and show again if the flag is turned back on. Check whether any bell reminders created while it was on still show; the roadmap does not say. If a data problem (not a display problem) is the reason for rolling back, stop and talk to the owner before touching any rows.
 
+## Demo accounts for presenting
+
+Presenters demo Skill Confidence in Student View on their own staff account (see the "Presenting Skill Confidence to students" doc). Student View can't submit, so the account's own history is what My Skill Confidence and Patterns show. `scripts/seed-demo-skill-confidence.ts` gives a staff account that sample history. It is read-only unless you pass `--execute`, so always run it once without to see the exact rows.
+
+```bash
+source .env.local && npx ts-node --esm scripts/seed-demo-skill-confidence.ts --account="Name"             # print the plan
+source .env.local && npx ts-node --esm scripts/seed-demo-skill-confidence.ts --account="Name" --execute   # write it
+source .env.local && npx ts-node --esm scripts/seed-demo-skill-confidence.ts --account="Name" --remove    # remove it
+```
+
+- **What it writes, for that one account only:** 10 ratings on Google Docs, Gmail, Google Calendar and Canva (on real Sept 2026 and Jan 2027 TCF assignments), 4 progress rows (goals), and 2 "what helped" answers. No submissions, so the rating card still shows. It never touches Notion, so Week 1's "Creating your Notion workspace" still shows a New skill.
+- **Staff only.** It refuses a student account. If two accounts share a name (there are two Arianna accounts), use `--user-id=<id>` instead of `--account`. It refuses to run on an account that already has Confidence Tracker rows.
+- **It is per account, not per course,** so one run covers every future term. Nothing needs cleaning up after a demo.
+- **Seeded on 2026-12-09:** Haniya, Catie, Phil, Rai, Cat, and the staff Arianna (`e8e798bf-ae44-4a71-976c-688e00fde1e6`). Anyone else asks to be added before their first demo.
+- **Rename or delete one of the four skills?** A skill someone has rated can't be deleted. Run `--remove` on each seeded account first.
+- **Before launch,** these rows are intentional. The cleanup report doesn't touch them: it only looks at the `ZZ` test skills, the test student's rows and bell reminders that mention a `ZZ` skill (checked 2026-12-09).
+
 ## After launch
 
 - Ideas for later, from the roadmap's "Ideas for later" list, none needed for the MVP: tagging Confidence Skills when creating an assignment, how to display "Other" methods, a cap on skills per assignment.
