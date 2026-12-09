@@ -1,10 +1,10 @@
 # Instructor & Staff Patterns (confidence-tracker-v2, Phase 8)
 
 ## Context
-Phase 7 gave students a "What tends to help you" Patterns tab. Staff can only see each "what helped" answer one goal at a time. Phase 8 (spec: `_specs/confidence-instructor-patterns.md`, branch `claude/feature/confidence-instructor-patterns`) adds, read-only on the instructor Skill Confidence page: (1) per-student patterns inside a student's expanded By-student row, and (2) a class-level third tab "Patterns". No migration, no new query, nothing stored, behind `CONFIDENCE_TRACKER_V2_RATINGS_ENABLED` (stays off; never turn on without asking).
+Phase 7 gave students a "What tends to help you" Patterns tab. Staff can only see each "what helped" answer one goal at a time. Phase 8 (spec: `_specs/confidence-instructor-patterns.md`, branch `claude/feature/confidence-instructor-patterns`) adds, read-only on the instructor Confidence Tracker page: (1) per-student patterns inside a student's expanded By-student row, and (2) a class-level third tab "Patterns". No migration, no new query, nothing stored, behind `CONFIDENCE_TRACKER_V2_RATINGS_ENABLED` (stays off; never turn on without asking).
 
 ## Findings that shape the design
-- **Data is already there.** `loadCourseTrend` (`src/lib/confidence-trend-data.ts`) loads goal outcomes for the roster × tagged skills, and each student's `SkillTrend[]` already carries `met.answered` / `met.answerValues` on `currentGoal` and `previousGoals`. Roster = active students only; skills = this course's tagged skills (what the spec decided). Staff already pass RLS on `confidence_tracker_goal_outcomes`. Page access (flag, admin/instructor/staff, TA redirect) is already enforced in `skill-confidence/page.tsx`, so no access change.
+- **Data is already there.** `loadCourseTrend` (`src/lib/confidence-trend-data.ts`) loads goal outcomes for the roster × tagged skills, and each student's `SkillTrend[]` already carries `met.answered` / `met.answerValues` on `currentGoal` and `previousGoals`. Roster = active students only; skills = this course's tagged skills (what the spec decided). Staff already pass RLS on `confidence_tracker_goal_outcomes`. Page access (flag, admin/instructor/staff, TA redirect) is already enforced in `confidence-tracker/page.tsx`, so no access change.
 - **`computeWhatHelpedPatterns(trends)` (`src/lib/confidence-patterns.ts`) is reusable as-is** for one student, and for the class by passing every student's trends flattened (it sums by skill id). Only missing piece: a count of students the class figures rest on.
 - **Free text must never be used.** Aggregate from `answerValues` only, never `answerLabels` (which holds the student's own text). Goal history on the cards continues to show exact text, as in Phase 6.
 - **Skill filter is client state** in `SkillConfidenceInstructorView.tsx`, so class counts are computed client-side from `students[].trends` after the skill filter. The student filter lives only in the By-student panel and is simply not applied to the Patterns tab.
@@ -27,7 +27,7 @@ Phase 7 gave students a "What tends to help you" Patterns tab. Staff can only se
 - `Tab` becomes `'overview' | 'students' | 'patterns'`; generalize `onTabKeyDown` to Arrow left/right (wrap), plus Home/End; add the third tab button/panel with matching `aria-controls`/`aria-labelledby`.
 - Patterns panel: shares the existing skill filter, ignores the student filter; computes `computeClassPatterns` over each student's skill-filtered trends; renders `WhatHelpedPatterns audience="class"`. No student names, links or free text.
 - `StudentRow`: when expanded, render `WhatHelpedPatterns audience="student" compact` above the existing `SkillTrendCard`s using the row's already skill-filtered `trends`. Students with no ratings keep today's non-expandable "No ratings yet" row.
-- Update the page intro copy in `skill-confidence/page.tsx` (lines ~48-50) only if needed to mention patterns.
+- Update the page intro copy in `confidence-tracker/page.tsx` (lines ~48-50) only if needed to mention patterns.
 
 ### 4. Docs
 - One sentence in the Confidence Tracker v2 paragraph of `CLAUDE.md`; roadmap Phase 8 entry gets a Plan link (don't mark done until built and verified live).

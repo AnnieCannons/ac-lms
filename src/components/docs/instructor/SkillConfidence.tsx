@@ -5,11 +5,11 @@ import { DocH3, DocP, DocList, DocNote, DocStep } from '@/components/docs/DocCom
 const items: DocAccordionItem[] = [
   {
     id: 'what-is-it',
-    title: 'What Skill Confidence Is',
+    title: 'What the Confidence Tracker Is',
     content: (
       <>
         <DocP>
-          Skill Confidence lets students rate how confident they feel on the skills you tag on assignments, set goals for the ones they want to strengthen, and reflect on what helped them get there. For you, it shows how a class feels about each skill, how each student&apos;s confidence changes over time, and which kinds of support students say help.
+          Confidence Tracker lets students rate how confident they feel on the skills you tag on assignments, set goals for the ones they want to strengthen, and reflect on what helped them get there. For you, it shows how a class feels about each skill, how each student&apos;s confidence changes over time, and which kinds of support students say help.
         </DocP>
         <DocP>It works in three steps:</DocP>
         <DocStep number={1}>
@@ -24,7 +24,7 @@ const items: DocAccordionItem[] = [
         </DocStep>
         <DocH3>Where to find it</DocH3>
         <DocP>
-          Open a course and click <strong>Skill Confidence</strong> in the course sidebar. It has three tabs: <strong>Class overview</strong>, <strong>By student</strong>, and <strong>Patterns</strong>.
+          Open a course and click <strong>Confidence Tracker</strong> in the course sidebar. It has three tabs: <strong>Class overview</strong>, <strong>By student</strong>, and <strong>Patterns</strong>.
         </DocP>
         <DocH3>Who can use it</DocH3>
         <DocList>
@@ -133,7 +133,7 @@ const items: DocAccordionItem[] = [
 export default function SkillConfidence() {
   return (
     <>
-      <h1 className="text-2xl font-bold text-dark-text mb-1">Skill Confidence</h1>
+      <h1 className="text-2xl font-bold text-dark-text mb-1">Confidence Tracker</h1>
       <p className="text-sm text-muted-text mb-8">See how your class feels about the skills you tag, and what tends to help.</p>
       <DocAccordion items={items} />
     </>

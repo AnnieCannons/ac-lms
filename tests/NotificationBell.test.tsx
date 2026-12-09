@@ -55,7 +55,7 @@ describe('NotificationBell', () => {
     render(<NotificationBell />)
     await openBell(user)
     await user.click(screen.getByText(REMINDER.message))
-    expect(push).toHaveBeenCalledWith('/student/skill-confidence#what-helped')
+    expect(push).toHaveBeenCalledWith('/student/confidence-tracker#what-helped')
     expect(clearNotification).toHaveBeenCalledWith('n1')
     await openBell(user)
     expect(screen.queryByText(REMINDER.message)).not.toBeInTheDocument()

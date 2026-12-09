@@ -43,11 +43,11 @@ function ToolsDropdown() {
             </Link>
             {showSkillConfidence && (
               <Link
-                href="/student/skill-confidence"
+                href="/student/confidence-tracker"
                 className="block px-4 py-2.5 text-sm font-medium text-dark-text hover:bg-background hover:text-teal-primary transition-colors"
                 onClick={() => setOpen(false)}
               >
-                Skill Confidence
+                Confidence Tracker
               </Link>
             )}
           </div>

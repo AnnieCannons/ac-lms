@@ -10,7 +10,7 @@ Written 2026-10-07, updated 2026-12-03. Step 3 (test data) was run on 2026-12-03
 - It is a server-only variable. It must not get a `NEXT_PUBLIC_` prefix.
 - It is set **only in Vercel**, as an environment variable on the production project (Project → Settings → Environment Variables). The repo never contains it (`vercel.json` holds only the cron schedules). Local dev has it on in `.env.local`.
 - Phase 1 skill tagging in the Assignment Editor is **not** behind the flag; it is already live. Everything from Phase 2 onward is.
-- Where it takes effect: the student assignment page (rating prompt), the student and instructor Skill Confidence pages (they return "not found" while it is off), both sidebars' Skill Confidence links, the goal and "what helped" actions, and the Skill Confidence sections of the student and instructor help docs.
+- Where it takes effect: the student assignment page (rating prompt), the student and instructor Confidence Tracker pages (they return "not found" while it is off), both sidebars' Confidence Tracker links, the goal and "what helped" actions, and the Confidence Tracker sections of the student and instructor help docs.
 
 ## How production deploys
 
@@ -24,7 +24,7 @@ Local development and production use the same Supabase database. The test data w
 
 ## Before you start
 
-- [ ] Team testing is finished (it ended 2026-12-03). Every log row in the "Testing Skill Confidence" doc has been read, and anything found is fixed, merged and deployed. The feedback so far is in the roadmap; the one item still open is whether the rating form feels like too much.
+- [ ] Team testing is finished (it ended 2026-12-03). Every log row in the "Testing Confidence Tracker" doc has been read, and anything found is fixed, merged and deployed. The feedback so far is in the roadmap; the one item still open is whether the rating form feels like too much.
 - [x] The one open hand check, a real screen reader, is consciously accepted as open (owner's decision, 2026-12-03): the feature has not been tried with a real screen reader. The Safari and Firefox check of the skill rename pencil and trash icon is also done and was fine (2026-12-03).
 - [ ] Everything intended for launch is merged to `main`, including [PR #241](https://github.com/AnnieCannons/ac-lms/pull/241) (Select all, easier Skip, optional goals) if it is still open. The cleanup script is already on `main` ([PR #242](https://github.com/AnnieCannons/ac-lms/pull/242)).
 - [ ] The roadmap's pre-launch checklist ("Before flipping the flag on in production") has been read start to finish, since it holds the exact test-data lists this runbook relies on.
@@ -33,11 +33,11 @@ Local development and production use the same Supabase database. The test data w
 
 1. Open Vercel → the production project → Settings → Environment Variables.
 2. Find `CONFIDENCE_TRACKER_V2_RATINGS_ENABLED`. It should be missing, or set to anything other than `true`, for the Production environment. Note which it is, and whether Preview or Development have their own value.
-3. Check the live site as a student: no rating prompt on an assignment submission, no Skill Confidence link in the student sidebar, and `/student/skill-confidence` shows "not found".
+3. Check the live site as a student: no rating prompt on an assignment submission, no Confidence Tracker link in the student sidebar, and `/student/confidence-tracker` shows "not found".
 
 The roadmap records the flag as off as of 2026-09-29. It cannot be read from the repo, so it has to be checked here.
 
-**Status: checked 2026-12-03, the flag is off in production.** The owner checked the live site instead of the Vercel settings (the pages only show when the flag is on, so this shows what students get): the Skill Confidence page is not found. The Vercel setting itself was not read. Check again right before launch, since the flag has to stay off until the owner says otherwise.
+**Status: checked 2026-12-03, the flag is off in production.** The owner checked the live site instead of the Vercel settings (the pages only show when the flag is on, so this shows what students get): the Confidence Tracker page is not found. The Vercel setting itself was not read. Check again right before launch, since the flag has to stay off until the owner says otherwise.
 
 ## Step 2 — Apply the migrations in the production database
 
@@ -80,10 +80,10 @@ Run **after** testing ends and **before** the flag goes on. The roadmap's pre-la
 - **Unpublish the four testers' assignments first, as soon as testing is over.** They are in Week 1, Monday of Intro to Programming (May 2026): `zz Arianna test`, `zz Cat test assignment`, `zz Phil test assignment`, `zz Rai test assignment`. The testers published them (marked Optional) so the test student could open them, which means real students on that course can see them until they are unpublished or removed. Their log says the test student submitted to the Cat, Phil and Rai ones and to Arianna's, so each has a submission, submission history, checklist ticks, ratings and goals that come out with it.
 - The testers' non-`ZZ` skills: `For loops`, `Dot and bracket notation`, `.map`, `sql`, `POST requests`. The cleanup script does not match them, and the new skill delete (the trash icon in the tagging dropdown) refuses any skill a student has rated, which now includes `For loops`, `.map` and `POST requests` through the test student's ratings. So: delete the unrated ones (`sql`, `Dot and bracket notation`) with the trash icon or by hand; for the rated ones, remove the test student's ratings first, or delete by hand in SQL after reading each skill's rating rows. The roadmap's checklist has the ids. Never delete `Dot Notation`: four real assignments use it, so only remove its tag from the test assignments.
 - The published assignment titled `testing` in Week 11: Projects and Wrap-Up, Monday (`2c974819-33c1-430d-9123-a4730cb1d04a`). Owner unknown. Ask who made it before touching it.
-- The test student's (`zHaniyaStudent`) submissions, submission history and checklist ticks on assignments tagged with a `ZZ` skill or used by the testers, their goals, and their bell notifications of type `confidence_goal_what_helped` (the My Skill Confidence page showed 3 reached goals waiting for a "what helped" answer on 2026-12-03).
+- The test student's (`zHaniyaStudent`) submissions, submission history and checklist ticks on assignments tagged with a `ZZ` skill or used by the testers, their goals, and their bell notifications of type `confidence_goal_what_helped` (the My Confidence Tracker page showed 3 reached goals waiting for a "what helped" answer on 2026-12-03).
 - The test student's own ratings and progress on real skills such as Notion (optional; decide deliberately). Decide this before deleting the testers' skills above, since it decides whether the rated ones can go through the trash icon.
 - **The testers' local setup.** Each tester put the live database's `service_role` key in a `.env.local` on their own machine. Ask them to delete it. Whether to rotate the key is the owner's call: it is one key for the whole project, so rotating also means updating Vercel and everyone's real `.env.local`.
-- The "Testing Skill Confidence" doc is a record of what testers did. It names the Supabase project, whose URL is public anyway, and holds no keys or logins. Leaving it as it is (owner's decision, 2026-12-03).
+- The "Testing Confidence Tracker" doc is a record of what testers did. It names the Supabase project, whose URL is public anyway, and holds no keys or logins. Leaving it as it is (owner's decision, 2026-12-03).
 
 How:
 
@@ -116,7 +116,7 @@ How:
 
 - [ ] `main` is the commit you intend to launch, and its latest Production deployment finished successfully in Vercel.
 - [ ] Steps 1 to 3 are done and ticked off.
-- [ ] The instructors know it is going live today (the instructor help docs gain a Skill Confidence section when the flag is on). Who tells them, and how, is the owner's call.
+- [ ] The instructors know it is going live today (the instructor help docs gain a Confidence Tracker section when the flag is on). Who tells them, and how, is the owner's call.
 - [ ] Someone is available for the first hour after the switch to watch for problems and, if needed, turn it off.
 
 ## Step 5 — Retire the old Confidence Tracker (done)
@@ -138,10 +138,10 @@ Decided 2026-10-08, and its data was deleted on 2026-10-09 (10 entries, 9 skills
 
 On the live site, with a staff account in Student View (a `student-view=<courseId>` cookie, set by the Student View button) or a real test student, as appropriate:
 
-1. A student sees the Skill Confidence link, and `/student/skill-confidence` loads instead of "not found".
+1. A student sees the Confidence Tracker link, and `/student/confidence-tracker` loads instead of "not found".
 2. An assignment that has a Confidence Skill tagged shows the rating prompt on a first submission. An assignment with none shows nothing new.
-3. The instructor sidebar shows Skill Confidence for a course, and its page loads with the Class overview. TAs do not see it.
-4. The Skill Confidence sections appear in the student and instructor help docs.
+3. The instructor sidebar shows Confidence Tracker for a course, and its page loads with the Class overview. TAs do not see it.
+4. The Confidence Tracker sections appear in the student and instructor help docs.
 5. No new errors in the Vercel logs for the first few minutes.
 6. Anything saved during this check is real data on the shared database. Prefer checks that only read; if one must write, tell the owner first and add it to a cleanup list.
 
@@ -151,13 +151,13 @@ Fast and safe, because the data stays in place.
 
 1. Vercel → Settings → Environment Variables → set `CONFIDENCE_TRACKER_V2_RATINGS_ENABLED` to `false`, or delete it, for the Production environment.
 2. Redeploy (Deployments → latest Production → ⋯ → Redeploy). **Until the redeploy finishes, the feature is still on.**
-3. Check as in Step 1: no rating prompt, no sidebar link, and the Skill Confidence pages return "not found".
+3. Check as in Step 1: no rating prompt, no sidebar link, and the Confidence Tracker pages return "not found".
 
 What this does not do: it deletes nothing. Ratings, goals and answers students saved while it was on stay in the database and show again if the flag is turned back on. Check whether any bell reminders created while it was on still show; the roadmap does not say. If a data problem (not a display problem) is the reason for rolling back, stop and talk to the owner before touching any rows.
 
 ## Demo accounts for presenting
 
-Presenters demo Skill Confidence in Student View on their own staff account (see the "Presenting Skill Confidence to students" doc). Student View can't submit, so the account's own history is what My Skill Confidence and Patterns show. `scripts/seed-demo-skill-confidence.ts` gives a staff account that sample history. It is read-only unless you pass `--execute`, so always run it once without to see the exact rows.
+Presenters demo Confidence Tracker in Student View on their own staff account (see the "Presenting Confidence Tracker to students" doc). Student View can't submit, so the account's own history is what My Confidence Tracker and Patterns show. `scripts/seed-demo-skill-confidence.ts` gives a staff account that sample history. It is read-only unless you pass `--execute`, so always run it once without to see the exact rows.
 
 ```bash
 source .env.local && npx ts-node --esm scripts/seed-demo-skill-confidence.ts --account="Name"             # print the plan

@@ -321,12 +321,12 @@ describe('SubmissionForm confidence rating prompt', () => {
       expect(await screen.findByText(/your answer is saved/)).toBeInTheDocument()
     })
 
-    it('treats "Skip for now" like walking away: nothing saved, and it points to My Skill Confidence', async () => {
+    it('treats "Skip for now" like walking away: nothing saved, and it points to My Confidence Tracker', async () => {
       vi.mocked(confidenceTrackerActions.saveConfidenceRatings).mockResolvedValue({ error: null, kudos: [], celebrations: [GOAL_MET] })
       const user = await rateReactAndSubmit()
       await user.click(await screen.findByRole('button', { name: 'Skip for now' }))
       expect(goalMetActions.answerWhatHelped).not.toHaveBeenCalled()
-      expect(await screen.findByText(/any time from My Skill Confidence/)).toBeInTheDocument()
+      expect(await screen.findByText(/any time from My Confidence Tracker/)).toBeInTheDocument()
     })
 
     it('shows neither celebration nor kudos when the rating save failed', async () => {

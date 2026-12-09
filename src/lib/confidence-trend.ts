@@ -329,7 +329,7 @@ export interface UnansweredGoal {
 }
 
 // Every reached goal, and every return to 10 with no goal, that the student hasn't answered "what
-// helped" for yet, newest first — the follow-up list shown at the top of My Skill Confidence.
+// helped" for yet, newest first — the follow-up list shown at the top of My Confidence Tracker.
 export function unansweredMetGoals(trends: SkillTrend[]): UnansweredGoal[] {
   const out: UnansweredGoal[] = []
   for (const t of trends) {

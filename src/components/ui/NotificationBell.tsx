@@ -45,7 +45,7 @@ function notificationHref(n: Notification): string | null {
     return '/instructor/hardware?tab=attention#renewals'
   }
   if (n.type === 'confidence_goal_what_helped') {
-    return '/student/skill-confidence#what-helped'
+    return '/student/confidence-tracker#what-helped'
   }
   if (n.type === 'deck_updated' && n.deck_id) {
     return `/flashcards/decks/${n.deck_id}?notification=${n.id}`
@@ -124,14 +124,14 @@ export default function NotificationBell() {
   }
 
   // Hides the notification from the bell only; whatever it points at (for example a "what helped"
-  // follow-up on My Skill Confidence) is untouched.
+  // follow-up on My Confidence Tracker) is untouched.
   async function handleClear(n: Notification) {
     setNotifications(prev => prev.filter(x => x.id !== n.id))
     await clearNotification(n.id)
   }
 
   async function handleClickNotification(n: Notification) {
-    // The "log what helped" reminder is done with once the student follows it to My Skill Confidence:
+    // The "log what helped" reminder is done with once the student follows it to My Confidence Tracker:
     // clicking it clears it (the follow-up there stays until they answer).
     if (n.type === GOAL_MET_REMINDER_TYPE) {
       setNotifications(prev => prev.filter(x => x.id !== n.id))

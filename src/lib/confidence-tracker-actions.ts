@@ -232,7 +232,7 @@ async function recordCelebrations(
           }
         }
       } catch {
-        // No reminder this time; the follow-up on My Skill Confidence still lists the goal.
+        // No reminder this time; the follow-up on My Confidence Tracker still lists the goal.
       }
     }
   } catch {
