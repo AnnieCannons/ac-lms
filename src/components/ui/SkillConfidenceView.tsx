@@ -136,7 +136,7 @@ export default function SkillConfidenceView({ trends, canEdit }: { trends: Skill
   }
 
   const tablist = (
-    <div role="tablist" aria-label="My Skill Confidence views" className="flex gap-1 border-b border-border" onKeyDown={onTabKeyDown}>
+    <div role="tablist" aria-label="My Confidence Tracker views" className="flex gap-1 border-b border-border" onKeyDown={onTabKeyDown}>
       {TABS.map(t => {
         const selected = tab === t.id
         return (

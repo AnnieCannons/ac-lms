@@ -15,7 +15,7 @@ const STUDENT_SECTIONS = [
   { slug: 'equipment', label: 'My Equipment' },
   { slug: 'assignments', label: 'Assignments' },
   // Behind CONFIDENCE_TRACKER_V2_RATINGS_ENABLED (see FLAGGED_SECTIONS): only listed when the feature is on.
-  { slug: 'skill-confidence', label: 'Skill Confidence' },
+  { slug: 'confidence-tracker', label: 'Confidence Tracker' },
   { slug: 'quizzes', label: 'Quizzes' },
   { slug: 'flashcards', label: 'Flashcard App' },
   { slug: 'resources', label: 'Resources' },
@@ -29,7 +29,7 @@ const INSTRUCTOR_SECTIONS = [
   { slug: 'resources', label: 'Managing Resources' },
   { slug: 'assignments', label: 'Assignments & Grading' },
   // Behind CONFIDENCE_TRACKER_V2_RATINGS_ENABLED, like the student entry (see FLAGGED_SECTIONS).
-  { slug: 'skill-confidence', label: 'Skill Confidence' },
+  { slug: 'confidence-tracker', label: 'Confidence Tracker' },
   { slug: 'quizzes', label: 'Quizzes' },
   { slug: 'career-dev', label: 'Career Development' },
   { slug: 'cutting-edge-talks', label: 'Cutting Edge Talks' },
@@ -46,7 +46,7 @@ const INSTRUCTOR_SECTIONS = [
 
 // Sections that describe a feature behind a server-side flag. The flag can't be read in this client
 // component, so each docs page passes `showSkillConfidence` and the entry is dropped when it is false.
-const FLAGGED_SECTIONS = new Set(['skill-confidence'])
+const FLAGGED_SECTIONS = new Set(['confidence-tracker'])
 
 interface DocsLayoutProps {
   children: ReactNode

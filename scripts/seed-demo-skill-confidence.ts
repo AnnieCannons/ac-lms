@@ -1,5 +1,5 @@
 /**
- * Give a STAFF account demo Skill Confidence history, so that Student View (and My Skill Confidence and
+ * Give a STAFF account demo Confidence Tracker history, so that Student View (and My Confidence Tracker and
  * Patterns in it) has something to show when presenting the tracker to a class.
  *
  * READ-ONLY BY DEFAULT. Without --execute it only prints the rows it would write.
@@ -56,7 +56,7 @@ const PLAN: Plan[] = [
 ]
 
 async function main() {
-  console.log(`Seed demo Skill Confidence — ${REMOVE ? 'REMOVE' : EXECUTE ? 'EXECUTE (will write)' : 'PLAN ONLY (nothing is written)'}`)
+  console.log(`Seed demo Confidence Tracker — ${REMOVE ? 'REMOVE' : EXECUTE ? 'EXECUTE (will write)' : 'PLAN ONLY (nothing is written)'}`)
   console.log('Database:', new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).host, '\n')
 
   const q = sb.from('users').select('id,name,role')
@@ -143,6 +143,6 @@ async function main() {
     }).select('id'); if (r.error) throw r.error
     console.log(`Wrote outcome for ${o.skill}`)
   }
-  console.log('\nDone. Open Student View on a TCF Jan 2027 assignment, then Tools, then Skill Confidence.')
+  console.log('\nDone. Open Student View on a TCF Jan 2027 assignment, then Tools, then Confidence Tracker.')
 }
 main().catch(e => { console.error('STOPPED:', e.message ?? e); process.exit(1) })

@@ -15,18 +15,18 @@ const layout = (showSkillConfidence?: boolean) =>
     </DocsLayout>
   )
 
-describe('Skill Confidence help docs', () => {
+describe('Confidence Tracker help docs', () => {
   it('lists the section in the student menu only when the feature is on', () => {
     const { unmount } = layout(true)
-    expect(screen.getByRole('link', { name: 'Skill Confidence' })).toHaveAttribute('href', '/docs/student/skill-confidence')
+    expect(screen.getByRole('link', { name: 'Confidence Tracker' })).toHaveAttribute('href', '/docs/student/confidence-tracker')
     unmount()
     layout(false)
-    expect(screen.queryByRole('link', { name: 'Skill Confidence' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Confidence Tracker' })).not.toBeInTheDocument()
   })
 
   it('hides it by default, so a page that forgets the flag never leaks the entry', () => {
     layout()
-    expect(screen.queryByRole('link', { name: 'Skill Confidence' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Confidence Tracker' })).not.toBeInTheDocument()
   })
 
   it('does not hide the other student sections', () => {
@@ -37,10 +37,10 @@ describe('Skill Confidence help docs', () => {
 
   it('the section explains rating, goals, growing vs maintaining, patterns and who can see it', () => {
     render(<SkillConfidence />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Skill Confidence' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Confidence Tracker' })).toBeInTheDocument()
     for (const h of [
       /Rating Skills When You Turn In/, /Setting a Goal/, /Skills You Feel Confident On/,
-      /My Skill Confidence/, /Patterns/, /Who Can See Your Ratings/,
+      /My Confidence Tracker/, /Patterns/, /Who Can See Your Ratings/,
     ]) {
       expect(screen.getByRole('heading', { name: h })).toBeInTheDocument()
     }
@@ -81,7 +81,7 @@ describe('Tagging Confidence Skills instructor docs', () => {
   it('is always shown in Assignments & Grading (tagging is live whatever the flag), with steps and a note that students see nothing yet', () => {
     render(<InstructorAssignments />)
     expect(screen.getByText('Tagging Confidence Skills')).toBeInTheDocument()
-    expect(screen.getByText(/Students only see the rating prompt once Skill Confidence is switched on/)).toBeInTheDocument()
+    expect(screen.getByText(/Students only see the rating prompt once Confidence Tracker is switched on/)).toBeInTheDocument()
     expect(screen.getByText(/to create a new skill with the name exactly as you typed it/)).toBeInTheDocument()
     expect(screen.getByText(/A rename applies everywhere that skill is used/)).toBeInTheDocument()
     expect(screen.getByText(/TAs cannot/)).toBeInTheDocument()
@@ -110,7 +110,7 @@ describe('Instructor docs: the two kinds of skills and no-ratings wording', () =
   })
 })
 
-describe('Skill Confidence instructor docs', () => {
+describe('Confidence Tracker instructor docs', () => {
   const instructorLayout = (show?: boolean) =>
     render(
       <DocsLayout guide="instructor" section="getting-started" isInstructor backHref="/instructor/courses" showSkillConfidence={show}>
@@ -120,15 +120,15 @@ describe('Skill Confidence instructor docs', () => {
 
   it('lists the section in the instructor menu only when the feature is on', () => {
     const { unmount } = instructorLayout(true)
-    expect(screen.getByRole('link', { name: 'Skill Confidence' })).toHaveAttribute('href', '/docs/instructor/skill-confidence')
+    expect(screen.getByRole('link', { name: 'Confidence Tracker' })).toHaveAttribute('href', '/docs/instructor/confidence-tracker')
     unmount()
     instructorLayout(false)
-    expect(screen.queryByRole('link', { name: 'Skill Confidence' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Confidence Tracker' })).not.toBeInTheDocument()
   })
 
   it('covers the three tabs, access, patterns care and Student View', () => {
     const { container } = render(<InstructorSkillConfidence />)
-    for (const title of ['What Skill Confidence Is', 'Class Overview', 'By Student', 'Patterns', 'Using It Well']) {
+    for (const title of ['What the Confidence Tracker Is', 'Class Overview', 'By Student', 'Patterns', 'Using It Well']) {
       expect(screen.getByRole('button', { name: title })).toBeInTheDocument()
     }
     const text = container.textContent ?? ''

@@ -80,7 +80,7 @@ function CelebrationRow({ item }: { item: CelebrationDisplayItem }) {
 
       {step === 'done' && item.goal && (
         <p className="text-sm">
-          {answered ? 'Thanks for sharing — your answer is saved. ' : 'You can answer this any time from My Skill Confidence. '}
+          {answered ? 'Thanks for sharing — your answer is saved. ' : 'You can answer this any time from My Confidence Tracker. '}
           {goalSaved && 'Your new goal is set.'}
         </p>
       )}

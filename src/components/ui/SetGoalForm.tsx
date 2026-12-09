@@ -22,7 +22,7 @@ interface Props {
 
 // Stand-alone "set a goal" control (Confidence Tracker v2, Phase 6): same rules as setting a
 // goal at submission — goal at least current + 1, future target date, at least one study plan.
-// Used after a met goal's celebration and from My Skill Confidence.
+// Used after a met goal's celebration and from My Confidence Tracker.
 export default function SetGoalForm({ skillId, skillName, rating, onSaved, onCancel, cancelLabel = 'Not now', title, skipBesideTitle = false }: Props) {
   const [goal, setGoal] = useState<GoalState>({
     goal: suggestedGoal(rating),

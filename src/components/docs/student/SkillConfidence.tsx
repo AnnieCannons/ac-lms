@@ -3,10 +3,10 @@ import { DocH2, DocH3, DocP, DocList, DocTip, DocNote, DocStep } from '@/compone
 export default function SkillConfidence() {
   return (
     <>
-      <h1 className="text-2xl font-bold text-dark-text mb-1">Skill Confidence</h1>
+      <h1 className="text-2xl font-bold text-dark-text mb-1">Confidence Tracker</h1>
       <p className="text-sm text-muted-text mb-8">Rate how confident you feel on the skills you practice, set goals, and see your progress over time.</p>
 
-      <DocH2>What Is Skill Confidence?</DocH2>
+      <DocH2>What Is the Confidence Tracker?</DocH2>
       <DocP>
         Your instructors tag assignments with the skills they help you practice, such as HTML, Git, or Presenting. When you turn in an assignment for the first time, you can rate how confident you feel on each skill from 1 to 10. Over time, your ratings show how your confidence grows, and when you reach a goal you can share what helped, so you can see how your studying shows up in your confidence and lean on what works for you.
       </DocP>
@@ -38,7 +38,7 @@ export default function SkillConfidence() {
       <DocStep number={3}><strong>A study plan.</strong> Choose the ways you plan to work on this skill, or write in your own.</DocStep>
       <DocNote>
         <DocList>
-          <li>You can set a goal later from <strong>My Skill Confidence</strong> if you skipped it when adding a rating.</li>
+          <li>You can set a goal later from <strong>My Confidence Tracker</strong> if you skipped it when adding a rating.</li>
           <li>A skill has one goal at a time. Once you reach it, you can set a new one.</li>
           <li>Your target date is a guide, not a deadline. If it passes, the goal stays open and you can keep going at your own pace.</li>
         </DocList>
@@ -62,9 +62,9 @@ export default function SkillConfidence() {
         <li><strong>Reaching 10.</strong> The first time you rate a skill 10, you will see a short celebration. If you were below 10 and get back to 10, you are invited to share what helped. A skill rated 10 moves to your maintaining skills.</li>
       </DocList>
 
-      <DocH2>My Skill Confidence</DocH2>
+      <DocH2>My Confidence Tracker</DocH2>
       <DocP>
-        Open <strong>Tools → Skill Confidence</strong> in the top navigation bar to see the skills you have rated in all your courses. The <strong>Skills</strong> tab sorts them into <strong>Skills you&apos;re growing</strong> (latest rating below 10) and <strong>Skills you&apos;re maintaining</strong> (latest rating 10).
+        Open <strong>Tools → Confidence Tracker</strong> in the top navigation bar to see the skills you have rated in all your courses. The <strong>Skills</strong> tab sorts them into <strong>Skills you&apos;re growing</strong> (latest rating below 10) and <strong>Skills you&apos;re maintaining</strong> (latest rating 10).
       </DocP>
       <DocP>
         Use <strong>Choose skills to view</strong> in each section to pick the skills you want to see. Each one shows:
@@ -85,7 +85,7 @@ export default function SkillConfidence() {
 
       <DocH2>Who Can See Your Ratings</DocH2>
       <DocList>
-        <li><strong>You</strong> see everything on your own My Skill Confidence page.</li>
+        <li><strong>You</strong> see everything on your own My Confidence Tracker page.</li>
         <li><strong>Instructors and staff</strong> can see your ratings, goals and &ldquo;what helped&rdquo; answers. They use them to understand how you and your class are growing and which kinds of support help. They cannot answer questions or set goals for you.</li>
         <li><strong>TAs and other students</strong> cannot see them.</li>
       </DocList>

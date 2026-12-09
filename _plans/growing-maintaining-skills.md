@@ -45,7 +45,7 @@ Saved plan copy goes to `_plans/growing-maintaining-skills.md` for review. Do no
 - `SubmissionForm.tsx`: remove the `maintaining` state and `ConfidenceMaintaining` (delete the component and `ConfidenceKudos`'s `maintaining` prop); pass the new celebration kinds through; `isGoalIncomplete` unchanged apart from dropping `'maintain'`.
 - `GoalMetCelebration.tsx`: replace `mastered` with a `kind`; headlines: "You reached your goal of N in S!", "You're back at 10 in S!" (asks what helped, with the existing `WhatHelpedForm`), "You're at 10 in S!" (short, no question). Remove the "won't show up on your assignments again" text.
 
-### 6. My Skill Confidence page
+### 6. My Confidence Tracker page
 - `SkillConfidenceView.tsx`: sections `id="skills-growing"` "Skills you're growing" and `id="skills-maintaining"` "Skills you're maintaining", each with its own picker, copy and empty state; split by `isMaintaining`. Remove `masteredSel`, the Reactivate modal and `reactivateConfidenceSkill`. Rename the leftover `canReactivate` prop to `canEdit` (page passes `!isStaff`). Drop selected ids that no longer belong to a section after a move. `skillActions` text handles a null target ("You got back to 10 in S. Log what helped.") and the "Log what helped" list modal likewise.
 - `SkillTrendCard.tsx`: remove the Mastered and Previously-mastered notes and `pendingNew`; the Maintaining card shows "You're maintaining this rating" plus a gentle note that the rating can be lowered on a future assignment if it no longer feels like a 10, with no Set-a-goal control. Instructor cards share the card, so they follow with no extra change.
 - `SkillTrendChart.tsx`: remove the event `ReferenceLine`s and the marker comment; course dividers and the goal line stay.
@@ -61,5 +61,5 @@ Saved plan copy goes to `_plans/growing-maintaining-skills.md` for review. Do no
 
 ## Verification
 1. `npm test`, `npm run lint`, `npm run build`.
-2. Apply the migration by hand in the Supabase dashboard, then on a dev server with the flag on (asking before any write to the shared database): view My Skill Confidence as the test student (legacy mastered skills in Maintaining, no Reactivate, chart points only); Student Preview of a tagged assignment (collapsed maintained row at 10, expand, lower a rating and see goal fields). A real submission is a write to shared data, so ask first and log any test rows for the pre-launch cleanup list.
+2. Apply the migration by hand in the Supabase dashboard, then on a dev server with the flag on (asking before any write to the shared database): view My Confidence Tracker as the test student (legacy mastered skills in Maintaining, no Reactivate, chart points only); Student Preview of a tagged assignment (collapsed maintained row at 10, expand, lower a rating and see goal fields). A real submission is a write to shared data, so ask first and log any test rows for the pre-launch cleanup list.
 3. Flag off: both pages 404 and no prompt appears, as before.

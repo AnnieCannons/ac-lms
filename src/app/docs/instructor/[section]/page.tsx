@@ -27,7 +27,7 @@ const SECTIONS: Record<string, React.ComponentType> = {
   'course-editor': CourseEditor,
   'resources': Resources,
   'assignments': Assignments,
-  'skill-confidence': SkillConfidence,
+  'confidence-tracker': SkillConfidence,
   'quizzes': Quizzes,
   'career-dev': CareerDev,
   'cutting-edge-talks': CuttingEdgeTalks,
@@ -80,7 +80,7 @@ export default async function InstructorDocSectionPage({
   // Documents a feature behind a flag: with the flag off the page doesn't exist, as the feature itself doesn't.
   const skillConfidenceOn = isConfidenceRatingsEnabled()
   const SectionComponent = SECTIONS[section]
-  if (!SectionComponent || (section === 'skill-confidence' && !skillConfidenceOn)) notFound()
+  if (!SectionComponent || (section === 'confidence-tracker' && !skillConfidenceOn)) notFound()
 
   return (
     <DocsLayout guide="instructor" section={section} isInstructor={true} backHref="/instructor/courses" fromPath={from} showSkillConfidence={skillConfidenceOn}>

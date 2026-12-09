@@ -25,7 +25,7 @@ export default function Assignments() {
                 <DocStep number={5}>Click <strong>Create &amp; Edit →</strong> to open the assignment editor.</DocStep>
                 <DocStep number={6}>Open the assignment editor and add <strong>Confidence Skills</strong> for the skills you want students to rate (see Tagging Confidence Skills below). <strong>Create &amp; Edit →</strong> opens the editor for you. If you created the assignment from the Course Outline, open it and click <strong>Edit →</strong>.</DocStep>
                 <DocNote>
-                  There are two kinds of skills, and an assignment can have both. <strong>Skills</strong> tags label what the assignment covers and are shown to students, and Level Up Your Skills uses them. <strong>Confidence Skills</strong> are a separate, shared list that Skill Confidence uses: students rate how confident they feel on them when they first turn the assignment in. Changing one never changes the other.
+                  There are two kinds of skills, and an assignment can have both. <strong>Skills</strong> tags label what the assignment covers and are shown to students, and Level Up Your Skills uses them. <strong>Confidence Skills</strong> are a separate, shared list that Confidence Tracker uses: students rate how confident they feel on them when they first turn the assignment in. Changing one never changes the other.
                 </DocNote>
                 <DocTip>
                   If the module you need doesn&apos;t exist yet, click <strong>+ New module</strong> inside the modal
@@ -89,10 +89,10 @@ export default function Assignments() {
             content: (
               <>
                 <DocP>
-                  The <strong>Confidence Skills</strong> field in the assignment editor lets you tag an assignment with the skills it helps students practice, such as HTML, Git, or Presenting. Tags prepare the assignment for <strong>Skill Confidence</strong>, where students rate how confident they feel on those skills the first time they turn the assignment in.
+                  The <strong>Confidence Skills</strong> field in the assignment editor lets you tag an assignment with the skills it helps students practice, such as HTML, Git, or Presenting. Tags prepare the assignment for <strong>Confidence Tracker</strong>, where students rate how confident they feel on those skills the first time they turn the assignment in.
                 </DocP>
                 <DocNote>
-                  Students only see the rating prompt once Skill Confidence is switched on. Until then, tagging has no effect on what students see. This field is separate from the <strong>Skills</strong> field above it, which is for Level Up Your Skills.
+                  Students only see the rating prompt once Confidence Tracker is switched on. Until then, tagging has no effect on what students see. This field is separate from the <strong>Skills</strong> field above it, which is for Level Up Your Skills.
                 </DocNote>
 
                 <DocH3>Adding skills</DocH3>

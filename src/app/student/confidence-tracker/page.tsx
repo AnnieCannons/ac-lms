@@ -29,7 +29,7 @@ export default async function SkillConfidencePage() {
       <StudentTopNav name={profile?.name} role={profile?.role} />
 
       <main id="main-content" tabIndex={-1} className="max-w-4xl mx-auto px-4 py-8 sm:px-6 sm:py-10 focus:outline-none">
-        <h1 className="text-2xl font-extrabold text-dark-text">My Skill Confidence</h1>
+        <h1 className="text-2xl font-extrabold text-dark-text">My Confidence Tracker</h1>
         <p className="mt-1 mb-8 text-sm text-muted-text">
           How your confidence in each skill has changed across your assignments, with the goals you set along the way.
         </p>

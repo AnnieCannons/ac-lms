@@ -15,7 +15,7 @@ interface Props {
 }
 
 // Optional multi-select "what helped you reach this goal?" (Confidence Tracker v2, Phase 6).
-// Shared by the post-submit celebration and the follow-up on My Skill Confidence.
+// Shared by the post-submit celebration and the follow-up on My Confidence Tracker.
 export default function WhatHelpedForm({ outcomeId, skillName, ownPlanText, onAnswered, onSkip }: Props) {
   const [selected, setSelected] = useState<string[]>([])
   const [other, setOther] = useState('')
