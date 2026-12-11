@@ -80,6 +80,7 @@ export default function RequestExtensionButton({
   assignmentTitle,
   dueDate,
   hasSubmitted = false,
+  preview = false,
 }: {
   assignmentId: string
   courseId: string
@@ -89,6 +90,8 @@ export default function RequestExtensionButton({
   // Once the student has turned the assignment in, they can't ask for (more) time.
   // An existing request still shows its status.
   hasSubmitted?: boolean
+  // Staff in Student View: the whole flow is visible, but nothing is sent.
+  preview?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<'intro' | 'form' | 'confirm'>('intro')
@@ -132,6 +135,7 @@ export default function RequestExtensionButton({
 
   async function handleSubmit() {
     if (!canSubmit || !selectedDate) return
+    if (preview) return
     setSubmitting(true)
     setError(null)
 
@@ -505,6 +509,11 @@ export default function RequestExtensionButton({
                     />
                   </div>
 
+                  {preview && (
+                    <p className="text-sm text-muted-text bg-surface border border-border rounded-xl p-3">
+                      Student View: requests can&apos;t be submitted from here.
+                    </p>
+                  )}
                   {error && <p className="text-sm text-red-500">{error}</p>}
                 </form>
               )}
@@ -534,7 +543,7 @@ export default function RequestExtensionButton({
                 <button
                   type="submit"
                   form="extension-request-form"
-                  disabled={!canSubmit || submitting}
+                  disabled={!canSubmit || submitting || preview}
                   className="flex-1 bg-teal-primary text-white text-sm font-semibold py-2 rounded-full hover:bg-teal-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   {submitting ? 'Submitting…' : 'Submit Request'}
