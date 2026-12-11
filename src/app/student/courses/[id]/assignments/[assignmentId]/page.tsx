@@ -263,10 +263,11 @@ export default async function StudentAssignmentPage({
           )}
         </div>
 
-        {/* Extension request button — students only, not observers or preview */}
-        {isStudent && (
+        {/* Extension request button — students, plus a non-submitting preview in Student View; not observers */}
+        {(isStudent || (preview && !readOnly)) && (
           <div className="mb-6">
             <RequestExtensionButton
+              preview={!isStudent}
               assignmentId={assignmentId}
               courseId={id}
               existingRequest={existingExtensionRequest}
