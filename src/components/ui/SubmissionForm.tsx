@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import MarkdownContent, { PlainTextContent } from "@/components/ui/MarkdownContent";
 import FileUpload from "@/components/ui/FileUpload";
 import { toggleStudentChecklistItem } from "@/lib/checklist-actions";
@@ -223,7 +223,12 @@ export default function SubmissionForm({
   };
 
   const editDraft = () => {
-    if (saved) {
+    const backup = saved?.status === "draft" ? readBackup() : null;
+    if (backup) {
+      setTab(backup.tab);
+      setLinkContent(backup.link);
+      setTextContent(backup.text);
+    } else if (saved) {
       setTab(saved.submission_type)
       if (saved.submission_type === "link") setLinkContent(saved.content ?? "")
       else if (saved.submission_type === "text") setTextContent(saved.content ?? "")
@@ -232,6 +237,85 @@ export default function SubmissionForm({
     setError(null)
     setMode("edit")
   };
+
+  // ── Auto-save ──
+  // Typed link/text is (1) mirrored to localStorage on every change, so a refresh, closed tab or
+  // failed request can't lose it, and (2) saved to the server as a draft ~2s after typing stops.
+  // The server save only runs for a brand-new submission or an existing draft: autosaving over a
+  // submitted/graded one would flip it back to "draft" while the student is just editing a resubmission.
+  const backupKey = `submission-backup:${studentId}:${assignmentId}`;
+  type Backup = { tab: SubmissionType; link: string; text: string };
+  const readBackup = (): Backup | null => {
+    try {
+      const raw = localStorage.getItem(backupKey);
+      if (!raw) return null;
+      const b = JSON.parse(raw) as Backup;
+      return b && (b.link || b.text) ? b : null;
+    } catch { return null; }
+  };
+  const clearBackup = () => { try { localStorage.removeItem(backupKey); } catch { /* ignore */ } };
+
+  const savedRef = useRef(saved);
+  const contentRef = useRef("");
+  const autosaveInFlight = useRef<Promise<void> | null>(null);
+  const autosaveEpoch = useRef(0);
+  const [autosaveState, setAutosaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  useEffect(() => { savedRef.current = saved; }, [saved]);
+
+  // Restore an unsaved backup into a fresh form (once, after mount — localStorage isn't available during SSR)
+  useEffect(() => {
+    if (mode !== "edit" || isStudentPreview) return;
+    const b = readBackup();
+    if (!b) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- syncing from an external system (localStorage) on mount */
+    setTab(b.tab);
+    setLinkContent(b.link);
+    setTextContent(b.text);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally mount-only
+  }, []);
+
+  useEffect(() => {
+    if (mode !== "edit" || isStudentPreview || locked || tab === "file") return;
+    const content = tab === "link" ? linkContent.trim() : textContent.trim();
+    contentRef.current = content;
+    if (!content) { clearBackup(); return; }
+    try { localStorage.setItem(backupKey, JSON.stringify({ tab, link: linkContent, text: textContent })); } catch { /* ignore */ }
+
+    const current = savedRef.current;
+    if (current && current.status !== "draft") return; // never autosave over a submitted/graded submission
+    if (tab === "link" && !content.startsWith("http")) return;
+    if (current?.content === content && current.submission_type === tab) return;
+
+    const timer = setTimeout(() => {
+      if (autosaveInFlight.current) return; // the next keystroke reschedules
+      const epoch = autosaveEpoch.current;
+      const base = savedRef.current;
+      setAutosaveState("saving");
+      const run = (async () => {
+        try {
+          const result = await saveSubmission(
+            assignmentId, "draft", content, tab,
+            base?.id ?? null, base?.submitted_at ?? null, null,
+          );
+          // A manual save/submit started meanwhile owns the state now
+          if (epoch !== autosaveEpoch.current) return;
+          if (result.error || !result.data) { setAutosaveState("failed"); return; }
+          setSaved(result.data as Submission);
+          savedRef.current = result.data as Submission;
+          setAutosaveState("saved");
+          if (contentRef.current === content) clearBackup();
+        } catch {
+          if (epoch === autosaveEpoch.current) setAutosaveState("failed");
+        } finally {
+          autosaveInFlight.current = null;
+        }
+      })();
+      autosaveInFlight.current = run;
+    }, 2000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reruns on content/tab/mode; the rest are stable or read via refs
+  }, [mode, tab, linkContent, textContent, locked, isStudentPreview]);
 
   const doSave = async (status: "draft" | "submitted", content: string, type: SubmissionType): Promise<Submission | null> => {
     if (isStudentPreview) return null;
@@ -248,13 +332,17 @@ export default function SubmissionForm({
     setSubmitting(true);
 
     try {
+      // Let any autosave finish first so it can't land after (and overwrite) this save
+      autosaveEpoch.current++;
+      await autosaveInFlight.current;
+      const current = savedRef.current ?? saved;
       const result = await saveSubmission(
         assignmentId,
         status,
         content,
         type,
-        saved?.id ?? null,
-        saved?.submitted_at ?? null,
+        current?.id ?? null,
+        current?.submitted_at ?? null,
         status === 'submitted' ? (Intl.DateTimeFormat().resolvedOptions().timeZone ?? null) : null,
       );
 
@@ -265,6 +353,9 @@ export default function SubmissionForm({
 
       const newSaved = result.data as Submission;
       setSaved(newSaved);
+      savedRef.current = newSaved;
+      clearBackup();
+      setAutosaveState("idle");
 
       if (status === "submitted" && result.historyEntry) {
         setHistory(prev => [result.historyEntry as HistoryEntry, ...prev]);
@@ -817,6 +908,11 @@ export default function SubmissionForm({
           >
             Save draft
           </button>
+          {autosaveState !== "idle" && (
+            <span aria-live="polite" className={`text-xs ${autosaveState === "failed" ? "text-amber-700" : "text-muted-text"}`}>
+              {autosaveState === "saving" ? "Saving…" : autosaveState === "saved" ? "Draft auto-saved" : "Auto-save failed — your text is kept on this device, use Save draft"}
+            </span>
+          )}
           {saved && (
             <button
               type="button"
