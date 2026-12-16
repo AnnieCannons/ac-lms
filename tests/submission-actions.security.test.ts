@@ -60,4 +60,16 @@ describe('saveSubmission', () => {
     const row = log.find(([m]) => m === 'upsert')?.[1][0] as Record<string, unknown>
     expect(row.is_late).toBe(true)
   })
+  it('autosave never overwrites a submission that is already submitted', async () => {
+    const submitted = { id: 's1', status: 'submitted', content: 'final' }
+    const log = setup({
+      course_enrollments: { data: { id: 'e1' } },
+      users: { data: { role: 'student' } },
+      assignments: { data: { due_date: '2099-01-01', is_optional: false } },
+      submissions: { data: { ...submitted, student_id: 'me', assignment_id: 'a1' } },
+    })
+    const res = await saveSubmission('a1', 'draft', 'older text', 'text', 's1', null, null, true)
+    expect(res.data).toMatchObject({ id: 's1', status: 'submitted' })
+    expect(log.some(([m]) => m === 'update' || m === 'upsert')).toBe(false)
+  })
 })

@@ -259,6 +259,7 @@ export default function SubmissionForm({
   const contentRef = useRef("");
   const autosaveInFlight = useRef<Promise<void> | null>(null);
   const autosaveEpoch = useRef(0);
+  const manualSaveActive = useRef(false);
   const [autosaveState, setAutosaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   useEffect(() => { savedRef.current = saved; }, [saved]);
 
@@ -288,7 +289,7 @@ export default function SubmissionForm({
     if (current?.content === content && current.submission_type === tab) return;
 
     const timer = setTimeout(() => {
-      if (autosaveInFlight.current) return; // the next keystroke reschedules
+      if (autosaveInFlight.current || manualSaveActive.current) return; // the next keystroke reschedules
       const epoch = autosaveEpoch.current;
       const base = savedRef.current;
       setAutosaveState("saving");
@@ -296,7 +297,7 @@ export default function SubmissionForm({
         try {
           const result = await saveSubmission(
             assignmentId, "draft", content, tab,
-            base?.id ?? null, base?.submitted_at ?? null, null,
+            base?.id ?? null, base?.submitted_at ?? null, null, true,
           );
           // A manual save/submit started meanwhile owns the state now
           if (epoch !== autosaveEpoch.current) return;
@@ -330,6 +331,7 @@ export default function SubmissionForm({
 
     setError(null);
     setSubmitting(true);
+    manualSaveActive.current = true; // a pending autosave timer must not fire alongside this save
 
     try {
       // Let any autosave finish first so it can't land after (and overwrite) this save
@@ -366,6 +368,7 @@ export default function SubmissionForm({
       setError("Failed to save: network error. Please check your connection and try again.");
       return null;
     } finally {
+      manualSaveActive.current = false;
       setSubmitting(false);
     }
   };
