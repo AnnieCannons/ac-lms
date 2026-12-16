@@ -47,6 +47,18 @@ export function wifiKindsNotNeeded(wifi: WifiChoice): DeviceKind[] {
   return (['hotspot', 'booster'] as const).filter(k => k !== wifi)
 }
 
+/**
+ * The Wifi choice that matches the wifi devices a student holds, or null to leave it alone.
+ * Only fills in "None": a deliberate choice (Comcast NOW, or a different device) is never
+ * overwritten. With both a hotspot and a booster, the hotspot (the internet source) wins.
+ */
+export function wifiChoiceForDevices(current: WifiChoice, heldKinds: DeviceKind[]): WifiChoice | null {
+  if (current !== 'none') return null
+  if (heldKinds.includes('hotspot')) return 'hotspot'
+  if (heldKinds.includes('booster')) return 'booster'
+  return null
+}
+
 // ── Shipping ─────────────────────────────────────────────────────────────────
 
 /** Bell notification a student gets when their box ships (links to My Equipment). */

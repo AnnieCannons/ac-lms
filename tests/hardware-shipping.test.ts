@@ -199,3 +199,21 @@ describe('shippingStage', () => {
     expect(shippingStage({ needs: { laptop: 'own', wifi: 'comcast_now' }, held: [], shipments: [] })).toBe('nothing')
   })
 })
+
+import { wifiChoiceForDevices } from '@/lib/hardware-shipping'
+
+describe('wifiChoiceForDevices', () => {
+  it('fills in None from what they hold', () => {
+    expect(wifiChoiceForDevices('none', ['booster'])).toBe('booster')
+    expect(wifiChoiceForDevices('none', ['hotspot'])).toBe('hotspot')
+    expect(wifiChoiceForDevices('none', ['booster', 'hotspot'])).toBe('hotspot')
+  })
+  it('does nothing without a wifi device', () => {
+    expect(wifiChoiceForDevices('none', [])).toBeNull()
+    expect(wifiChoiceForDevices('none', ['laptop'])).toBeNull()
+  })
+  it('never overwrites a deliberate choice', () => {
+    expect(wifiChoiceForDevices('comcast_now', ['booster'])).toBeNull()
+    expect(wifiChoiceForDevices('hotspot', ['booster'])).toBeNull()
+  })
+})
