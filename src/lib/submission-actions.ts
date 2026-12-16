@@ -17,6 +17,9 @@ export async function saveSubmission(
   existingSubmissionId: string | null,
   submittedAt: string | null,
   studentTimezone: string | null,
+  // Background autosave: may only create or update a draft. It must never downgrade a
+  // submitted/graded submission (a slow autosave landing after Submit used to flip it back to draft).
+  autosave = false,
 ): Promise<{
   data?: { id: string; submission_type: SubmissionType; content: string | null; status: string; grade: string | null; graded_at: string | null; submitted_at: string; student_comment: string | null };
   historyEntry?: { id: string; submission_type: SubmissionType; content: string | null; submitted_at: string };
@@ -63,6 +66,20 @@ export async function saveSubmission(
     existingStatus = existing.status
   }
 
+  const selectCols = 'id, submission_type, content, status, grade, graded_at, submitted_at, student_comment'
+  if (autosave) {
+    if (status !== 'draft') return { error: 'Autosave can only save drafts' }
+    // Look the row up by assignment+student rather than trusting the client's id, which can be
+    // stale or null if a Submit created the row while this autosave was in flight.
+    const { data: current } = await admin
+      .from('submissions')
+      .select(selectCols)
+      .eq('assignment_id', assignmentId)
+      .eq('student_id', user.id)
+      .maybeSingle()
+    if (current && current.status !== 'draft') return { data: current }
+  }
+
   const isFirstSubmission = status === 'submitted' && (!existingSubmissionId || existingStatus === 'draft')
 
   if (isFirstSubmission) {
@@ -87,25 +104,33 @@ export async function saveSubmission(
   let savedRow: { id: string; submission_type: SubmissionType; content: string | null; status: string; grade: string | null; graded_at: string | null; submitted_at: string; student_comment: string | null } | null = null
 
   if (existingSubmissionId) {
-    const { data, error } = await admin
-      .from('submissions')
-      .update(payload)
-      .eq('id', existingSubmissionId)
-      .select('id, submission_type, content, status, grade, graded_at, submitted_at, student_comment')
-      .single()
+    let q = admin.from('submissions').update(payload).eq('id', existingSubmissionId)
+    // Atomic guard: if Submit lands between the check above and this write, update nothing
+    if (autosave) q = q.eq('status', 'draft')
+    const { data, error } = await q.select(selectCols).maybeSingle()
     if (error) return { error: error.message }
+    if (!data) {
+      const { data: latest } = await admin.from('submissions').select(selectCols).eq('id', existingSubmissionId).single()
+      return latest ? { data: latest } : { error: 'Submission not found' }
+    }
     savedRow = data
     submissionId = existingSubmissionId
   } else {
+    // Autosave never overwrites a row that appeared meanwhile (e.g. a Submit that created it)
     const { data, error } = await admin
       .from('submissions')
       .upsert(
         { ...payload, assignment_id: assignmentId, student_id: user.id },
-        { onConflict: 'assignment_id,student_id' }
+        { onConflict: 'assignment_id,student_id', ignoreDuplicates: autosave }
       )
-      .select('id, submission_type, content, status, grade, graded_at, submitted_at, student_comment')
-      .single()
+      .select(selectCols)
+      .maybeSingle()
     if (error) return { error: error.message }
+    if (!data) {
+      const { data: latest } = await admin.from('submissions').select(selectCols)
+        .eq('assignment_id', assignmentId).eq('student_id', user.id).single()
+      return latest ? { data: latest } : { error: 'Submission not found' }
+    }
     savedRow = data
     submissionId = data.id
   }
