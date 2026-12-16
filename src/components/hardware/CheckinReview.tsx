@@ -53,7 +53,7 @@ function StepLine({ label, step, detail, checked, onToggle }: {
         <label className="flex items-start gap-2 text-dark-text">
           <input type="checkbox" className="h-4 w-4 mt-0.5 accent-teal-primary" checked={checked} onChange={onToggle} />
           <span>
-            <strong>{label}:</strong> {step.action === 'create' ? <>add a new {label.toLowerCase()} {detail} and give it to them</> : <>give them {deviceLink} (in stock) {detail}</>}
+            <strong>{label}:</strong> {step.action === 'create' ? <>add this {label.toLowerCase()} {detail} to the tracker and record it as theirs to hold</> : <>they have {deviceLink} (already in the tracker as in stock) {detail}: record that they hold it</>}
           </span>
         </label>
       ) : step.action === 'already' ? (

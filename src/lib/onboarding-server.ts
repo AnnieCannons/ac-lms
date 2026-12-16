@@ -24,6 +24,7 @@ import {
   SHIPMENT_COLUMNS,
   isWifiChoice,
   pendingEquipment,
+  wifiChoiceForDevices,
   type InternetPlan,
   type PendingItem,
   type Shipment,
@@ -208,6 +209,20 @@ export async function loadNeeds(admin: Admin, studentIds: string[]): Promise<Map
         laptop: isLaptopNeed(r.laptop) ? r.laptop : DEFAULT_NEEDS.laptop,
         wifi: isWifiChoice(r.wifi) ? r.wifi : DEFAULT_NEEDS.wifi,
       })
+    }
+  }
+  // Wifi shows what they actually hold when nothing was chosen (so it can't drift from the devices).
+  for (const part of chunks(studentIds)) {
+    const { data } = await admin.from('hardware_devices').select('kind, current_holder_id')
+      .in('current_holder_id', part).in('kind', ['hotspot', 'booster']).in('status', ['on_loan', 'owned_by_student'])
+    const held = new Map<string, DeviceKind[]>()
+    for (const d of (data ?? []) as { kind: DeviceKind; current_holder_id: string }[]) {
+      held.set(d.current_holder_id, [...(held.get(d.current_holder_id) ?? []), d.kind])
+    }
+    for (const [id, kinds] of held) {
+      const cur = map.get(id) ?? DEFAULT_NEEDS
+      const wifi = wifiChoiceForDevices(cur.wifi, kinds)
+      if (wifi) map.set(id, { ...cur, wifi })
     }
   }
   return map
