@@ -210,14 +210,17 @@ export interface PlacementTotals {
   placed: number
   /** All conversions, including any from placements that haven't finished. */
   converted: number
-  /** Apprentices whose placement has finished; the conversion rate's denominator. */
+  /**
+   * Apprentices whose outcome is known: everyone in a finished placement, plus anyone already
+   * converted in a placement that hasn't finished. The conversion rate's denominator.
+   */
   finishedPlaced: number
   finishedConverted: number
-  /** Converted ÷ placed for finished placements only; null when none have finished or today isn't known. */
+  /** finishedConverted ÷ finishedPlaced; null when no outcome is known yet or today isn't known. */
   conversionRate: number | null
-  /** Apprentices in a placement that has started but not finished. */
+  /** Apprentices not yet converted in a placement that has started but not finished. */
   inPlacement: number
-  /** Apprentices in a term that hasn't started yet. */
+  /** Apprentices not yet converted in a term that hasn't started yet. */
   upcoming: number
   feesByStatus: Record<FeeStatus, number>
 }
@@ -242,11 +245,14 @@ export function totalPlacements(placements: TotalsPlacement[], today: string | n
     if (phase === 'finished') {
       finishedPlaced += p.count
       finishedConverted += p.convertedCount
-    } else if (phase === 'in_placement') {
-      inPlacement += p.count
-    } else {
-      upcoming += p.count
+      continue
     }
+    // A conversion is a known outcome, so it counts now; the rest wait for the placement to finish.
+    finishedPlaced += p.convertedCount
+    finishedConverted += p.convertedCount
+    const undecided = Math.max(0, p.count - p.convertedCount)
+    if (phase === 'in_placement') inPlacement += undecided
+    else upcoming += undecided
   }
   return {
     placed,
