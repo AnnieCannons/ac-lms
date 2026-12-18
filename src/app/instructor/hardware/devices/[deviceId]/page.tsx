@@ -18,6 +18,7 @@ import DeviceDetails from '@/components/hardware/DeviceDetails'
 import StatusControl from '@/components/hardware/StatusControl'
 import AddNoteButton from '@/components/hardware/AddNoteButton'
 import Card from '@/components/hardware/Card'
+import DeleteDeviceButton from '@/components/hardware/DeleteDeviceButton'
 
 export default async function DevicePage({ params }: { params: Promise<{ deviceId: string }> }) {
   const viewer = await getHardwareViewer()
@@ -86,6 +87,10 @@ export default async function DevicePage({ params }: { params: Promise<{ deviceI
         <Card title="History" action={<AddNoteButton deviceId={device.id} />}>
           <HistoryTimeline events={events} people={people} />
         </Card>
+
+        {viewer.canManage && (
+          <DeleteDeviceButton deviceId={device.id} tag={device.asset_tag ?? 'this device'} withStudent={!!device.current_holder_id} />
+        )}
       </div>
     </HardwareShell>
   )

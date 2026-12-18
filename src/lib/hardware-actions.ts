@@ -197,6 +197,28 @@ export async function updateHardwareDevice(id: string, input: DeviceInput): Prom
   return { ok: true }
 }
 
+/**
+ * Permanently deletes a device added by mistake (e.g. a duplicate). Its history, plans and
+ * return requests go with it; tickets, replacements and waitlist entries keep their rows
+ * with the device link cleared. Refused while a student holds it, so a real loan can't be
+ * erased by accident. Instructors, staff and admins only.
+ */
+export async function deleteHardwareDevice(id: string): Promise<Result> {
+  const staff = await requireHardwareStaff()
+  if (!staff) return { ok: false, error: 'Not authorized.' }
+
+  const admin = createServiceSupabaseClient()
+  const { data: existing } = await admin.from('hardware_devices').select('id, current_holder_id').eq('id', id).maybeSingle()
+  if (!existing) return { ok: false, error: 'Device not found.' }
+  if (existing.current_holder_id) {
+    return { ok: false, error: 'This device is with a student. Receive it back (or delete the other copy) before deleting it.' }
+  }
+
+  const { error } = await admin.from('hardware_devices').delete().eq('id', id)
+  if (error) return { ok: false, error: error.message }
+  return { ok: true }
+}
+
 /** Sets a status that doesn't involve a student (in stock, needs prep/repair, lost, retired). */
 export async function setHardwareDeviceStatus(id: string, status: DeviceStatus, note: string): Promise<Result> {
   const staff = await requireHardwareUser()
