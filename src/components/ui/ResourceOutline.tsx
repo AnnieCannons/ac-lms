@@ -13,6 +13,7 @@ import { normalizeUrl } from '@/lib/url'
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { isLive } from '@/lib/publish-schedule'
 
 const RESOURCE_ICONS: Record<string, string> = {
   video: '▶',
@@ -35,6 +36,7 @@ interface Assignment {
   title: string
   due_date: string | null
   published: boolean
+  publish_at?: string | null
   is_bonus?: boolean
   is_optional?: boolean
   submission_required?: boolean
@@ -561,7 +563,7 @@ export default function ResourceOutline({
     (!starredOnly || starredIds.has(r.id))
 
   const allPublishedAssignments = orderedModules.flatMap(m =>
-    m.module_days.flatMap(d => (d.assignments ?? []).filter(a => a.published).map(a => ({
+    m.module_days.flatMap(d => (d.assignments ?? []).filter(a => isLive(a)).map(a => ({
       ...a,
       isBonus: !!a.is_bonus,
       isLevelUp: isLevelUpAssignment(a.is_bonus, m.category),
@@ -619,7 +621,7 @@ export default function ResourceOutline({
         ? (d.assignments ?? []).some(a => a.title.toLowerCase().includes(searchQ))
         : true
       const pub = (d.assignments ?? []).filter(a =>
-        a.published && (!searchQ || a.title.toLowerCase().includes(searchQ))
+        isLive(a) && (!searchQ || a.title.toLowerCase().includes(searchQ))
       )
       if (!submissionMap || filter === 'all') return pub.length > 0
       return pub.some(a => matchesFilter(a.id, filter, submissionMap, a.due_date, a.title, a.is_bonus, m.category, a.submission_required, a.is_optional))
@@ -856,7 +858,7 @@ export default function ResourceOutline({
                 ? (d.assignments ?? []).some(a => a.title.toLowerCase().includes(searchQ))
                 : true
               const pub = (d.assignments ?? []).filter(a =>
-                a.published && (!searchQ || a.title.toLowerCase().includes(searchQ))
+                isLive(a) && (!searchQ || a.title.toLowerCase().includes(searchQ))
               )
               if (!submissionMap) return pub.length > 0
               if (filter === 'all') return pub.length > 0
@@ -903,7 +905,7 @@ export default function ResourceOutline({
                       .filter(a =>
                         instructorView
                           ? (!searchQ || a.title.toLowerCase().includes(searchQ))
-                          : (a.published &&
+                          : (isLive(a) &&
                              (!searchQ || a.title.toLowerCase().includes(searchQ)) &&
                              (!submissionMap || filter === 'all' || matchesFilter(a.id, filter, submissionMap, a.due_date, a.title, a.is_bonus, module.category, a.submission_required, a.is_optional)))
                       )
@@ -979,7 +981,7 @@ export default function ResourceOutline({
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2">
                                     <p className="text-sm font-medium text-dark-text">{a.title}</p>
-                                    {!a.published && (
+                                    {!isLive(a) && (
                                       <span className="text-[10px] font-bold bg-muted-text/20 text-muted-text px-1.5 py-0.5 rounded-full leading-none shrink-0">Draft</span>
                                     )}
                                   </div>

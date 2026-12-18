@@ -6,6 +6,7 @@ import { fetchAllRows } from '@/lib/supabase/paginate'
 import { getPendingExtensionCount } from '@/lib/extension-actions'
 import { getNeedsGradingCount } from '@/lib/grading-count-actions'
 import { isConfidenceRatingsEnabled } from '@/lib/feature-flags'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export default async function InstructorSidebar({ courseId, courseName, precomputedNeedsGrading }: { courseId: string; courseName?: string; precomputedNeedsGrading?: number }) {
   noStore()
@@ -46,12 +47,12 @@ export default async function InstructorSidebar({ courseId, courseName, precompu
     // Fetch modules with ordering so we can find the first ungraded assignment in order
     const { data: moduleData } = await admin
       .from('modules')
-      .select('id, order, module_days(order, assignments!module_day_id(id, order, published))')
+      .select('id, order, module_days(order, assignments!module_day_id(id, order, published, publish_at))')
       .eq('course_id', courseId)
-      .eq('published', true)
+      .or(livePostgrestFilter())
       .is('deleted_at', null)
 
-    type RawDay = { order: number; assignments: { id: string; order: number; published: boolean }[] }
+    type RawDay = { order: number; assignments: { id: string; order: number; published: boolean; publish_at?: string | null }[] }
     type RawModule = { id: string; order: number; module_days: RawDay[] }
 
     // Build assignmentModuleMap: assignmentId → moduleId
@@ -71,7 +72,7 @@ export default async function InstructorSidebar({ courseId, courseName, precompu
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
           .flatMap(d =>
             (d.assignments ?? [])
-              .filter(a => a.published)
+              .filter(a => isLive(a))
               .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
               .map(a => a.id)
           )

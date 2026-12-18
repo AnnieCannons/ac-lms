@@ -2,6 +2,7 @@
 import { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/supabase/paginate'
 import { requireCourseInstructorAccess, isCourseAccessError } from '@/lib/course-access'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export async function getNeedsGradingCount(courseId: string): Promise<number> {
   // Public server action reading with the service client: staff or this course's TA only.
@@ -11,15 +12,15 @@ export async function getNeedsGradingCount(courseId: string): Promise<number> {
   // Get all published assignments for this course (exact same logic as submissions page)
   const { data: modules } = await admin
     .from('modules')
-    .select('id, title, week_number, order, module_days(id, day_name, order, assignments!module_day_id(id, title, due_date, published, submission_required))')
+    .select('id, title, week_number, order, module_days(id, day_name, order, assignments!module_day_id(id, title, due_date, published, publish_at, submission_required))')
     .eq('course_id', courseId)
-    .eq('published', true)
+    .or(livePostgrestFilter())
     .is('deleted_at', null)
     .order('order', { ascending: true })
 
   const assignments = (modules ?? []).flatMap(m =>
     (m.module_days ?? []).flatMap(d =>
-      (d.assignments ?? []).filter(a => a.published).map(a => ({
+      (d.assignments ?? []).filter(a => isLive(a)).map(a => ({
         id: a.id,
         title: a.title,
         due_date: a.due_date,

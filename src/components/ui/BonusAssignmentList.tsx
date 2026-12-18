@@ -3,12 +3,14 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { formatDueDateWithTime } from '@/lib/date-utils'
 import { createClient } from '@/lib/supabase/client'
+import { isLive, publishPatch } from '@/lib/publish-schedule'
 
 type BonusAssignment = {
   id: string
   title: string
   due_date: string | null
   published: boolean
+  publish_at?: string | null
   skill_tags: string[] | null
   moduleTitle: string | null
 }
@@ -24,8 +26,8 @@ export default function BonusAssignmentList({
   const [items, setItems] = useState(assignments)
 
   const togglePublished = async (id: string, current: boolean) => {
-    setItems(prev => prev.map(a => a.id === id ? { ...a, published: !current } : a))
-    const { error } = await supabase.from('assignments').update({ published: !current }).eq('id', id)
+    setItems(prev => prev.map(a => a.id === id ? { ...a, published: !current, publish_at: null } : a))
+    const { error } = await supabase.from('assignments').update(publishPatch(!current)).eq('id', id)
     if (error) setItems(prev => prev.map(a => a.id === id ? { ...a, published: current } : a))
   }
 
@@ -44,14 +46,14 @@ export default function BonusAssignmentList({
                   <span className="text-xs font-medium bg-purple-light text-purple-primary border border-purple-primary/30 rounded-full px-2 py-0.5">Bonus</span>
                   <button
                     type="button"
-                    onClick={() => togglePublished(a.id, a.published)}
+                    onClick={() => togglePublished(a.id, isLive(a))}
                     className={`text-xs font-medium rounded-full px-2 py-0.5 border transition-colors ${
-                      a.published
+                      isLive(a)
                         ? 'bg-teal-light text-teal-primary border-teal-primary/30 hover:bg-red-50 hover:text-red-500 hover:border-red-300'
                         : 'bg-background text-muted-text border-border hover:bg-teal-light hover:text-teal-primary hover:border-teal-primary/30'
                     }`}
                   >
-                    {a.published ? 'Published' : 'Draft'}
+                    {isLive(a) ? 'Published' : 'Draft'}
                   </button>
                 </div>
                 {(a.skill_tags ?? []).length > 0 && (

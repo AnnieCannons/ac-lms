@@ -32,7 +32,7 @@ export default async function InstructorAssignmentEditPage({
 
   const { data: assignment } = await supabase
     .from("assignments")
-    .select("id, title, description, how_to_turn_in, due_date, published, answer_key_url, submission_required, skill_tags, is_bonus, is_optional, series_id, goal_checkoff_label, counts_toward_onboarding")
+    .select("id, title, description, how_to_turn_in, due_date, published, publish_at, answer_key_url, submission_required, skill_tags, is_bonus, is_optional, series_id, goal_checkoff_label, counts_toward_onboarding")
     .eq("id", assignmentId)
     .single();
 

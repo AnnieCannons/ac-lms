@@ -9,6 +9,7 @@ import ViewAsStudentButton from '@/components/ui/ViewAsStudentButton'
 import { localDate, todayLocal } from '@/lib/date-utils'
 import { pacificDate } from '@/lib/cutting-edge'
 import { getReadinessHistory, getEscalationHistory, getPriorCourseMissing } from '@/lib/readiness-actions'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export default async function StudentDetailPage({
   params,
@@ -57,9 +58,9 @@ export default async function StudentDetailPage({
     admin.auth.admin.getUserById(userId).catch(() => ({ data: { user: null }, error: null })),
     admin
       .from('modules')
-      .select('id, title, week_number, order, module_days(id, order, assignments!module_day_id(id, title, due_date, published, is_optional, canvas_assignment_id, deleted_at))')
+      .select('id, title, week_number, order, module_days(id, order, assignments!module_day_id(id, title, due_date, published, publish_at, is_optional, canvas_assignment_id, deleted_at))')
       .eq('course_id', courseId)
-      .eq('published', true)
+      .or(livePostgrestFilter())
       .eq('category', 'syllabus')
       .is('deleted_at', null)
       .not('title', 'ilike', '%DO NOT PUBLISH%')
@@ -70,12 +71,12 @@ export default async function StudentDetailPage({
     (authResult as { data: { user: { last_sign_in_at?: string } | null } }).data?.user?.last_sign_in_at ?? null
 
   // Flatten to all published assignments with module context
-  type RawAssignment = { id: string; title: string; due_date: string | null; published: boolean; is_optional: boolean | null; canvas_assignment_id: number | null; deleted_at: string | null }
+  type RawAssignment = { id: string; title: string; due_date: string | null; published: boolean; publish_at?: string | null; is_optional: boolean | null; canvas_assignment_id: number | null; deleted_at: string | null }
   const allAssignments: (Omit<CategorizedAssignment, 'isLate'> & { canvasAssignmentId: number | null })[] = (rawModules ?? []).flatMap(m => {
     const days = (m.module_days ?? []) as { id: string; assignments: RawAssignment[] }[]
     return days.flatMap(d =>
       (d.assignments ?? [])
-        .filter(a => a.published && !a.deleted_at)
+        .filter(a => isLive(a) && !a.deleted_at)
         .map(a => ({
           id: a.id,
           title: a.title,

@@ -8,6 +8,7 @@ import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/s
 import { getAssignmentCourseId } from '@/lib/course-scope'
 import { requireCourseInstructorAccess, isCourseAccessError } from '@/lib/course-access'
 import { compareOutlinePosition, copyDueDate, courseWeeks, dayOffset, membersAfter, placeInWeek, usualDayName, type Closure, type OutlinePosition } from '@/lib/assignment-series'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 type Admin = ReturnType<typeof createServiceSupabaseClient>
 
@@ -440,10 +441,10 @@ export async function setGoalClaim(params: {
 
   const [{ data: enrollment }, { data: assignment }] = await Promise.all([
     admin.from('course_enrollments').select('role').eq('course_id', params.courseId).eq('user_id', user.id).maybeSingle(),
-    admin.from('assignments').select('published, goal_checkoff_label, deleted_at').eq('id', params.assignmentId).single(),
+    admin.from('assignments').select('published, publish_at, goal_checkoff_label, deleted_at').eq('id', params.assignmentId).single(),
   ])
   if (enrollment?.role !== 'student') return { error: 'Only students can check this' }
-  if (!assignment?.published || assignment.deleted_at || !assignment.goal_checkoff_label) return { error: 'This assignment has no goal check-off' }
+  if (!assignment || !isLive(assignment) || assignment.deleted_at || !assignment.goal_checkoff_label) return { error: 'This assignment has no goal check-off' }
 
   const { data: existing } = await admin
     .from('assignment_goal_claims')

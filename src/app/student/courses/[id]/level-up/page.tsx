@@ -10,6 +10,7 @@ import { getLevelUpLinks } from '@/lib/level-up-links'
 import { formatDueDateWithTime } from '@/lib/date-utils'
 import StudentPageBanner from '@/components/ui/StudentPageBanner'
 import { getStudentCourseViewer } from '@/lib/student-course-viewer'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export default async function StudentLevelUpPage({
   params,
@@ -35,10 +36,10 @@ export default async function StudentLevelUpPage({
   const [{ data: rawModules }, { data: bonusAssignmentsRaw }] = await Promise.all([
     supabase
       .from('modules')
-      .select('*, skill_tags, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, order, skill_tags, is_bonus, deleted_at), resources!module_day_id(id, type, title, content, description, order, deleted_at, instructor_only, published))')
+      .select('*, skill_tags, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, publish_at, order, skill_tags, is_bonus, deleted_at), resources!module_day_id(id, type, title, content, description, order, deleted_at, instructor_only, published))')
       .eq('course_id', id)
       .eq('category', 'level_up')
-      .eq('published', true)
+      .or(livePostgrestFilter())
       .is('deleted_at', null)
       .not('title', 'ilike', '%DO NOT PUBLISH%')
       .order('order', { ascending: true }),
@@ -47,7 +48,7 @@ export default async function StudentLevelUpPage({
       .from('assignments')
       .select('id, title, due_date, skill_tags, module_day_id, module_days!module_day_id(module_id, modules(course_id, category))')
       .eq('is_bonus', true)
-      .eq('published', true)
+      .or(livePostgrestFilter())
       .is('deleted_at', null),
   ])
 

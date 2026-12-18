@@ -15,6 +15,7 @@ import OnboardingProgressCard from '@/components/onboarding/OnboardingProgressCa
 import { loadCohortEquipment, loadStudentOnboarding, needsFor } from '@/lib/onboarding-server'
 import { deviceKindsNeeded, kindList, shippingStage } from '@/lib/hardware-shipping'
 import { lastTasks } from '@/lib/onboarding'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,14 +38,14 @@ export default async function StudentCourseDetailPage({
 
   const { data: rawModules } = await supabase
     .from('modules')
-    .select('*, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, order, skill_tags, is_bonus, is_optional, submission_required, deleted_at), resources!module_day_id(id, type, title, content, description, order, deleted_at, instructor_only, published))')
+    .select('*, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, publish_at, order, skill_tags, is_bonus, is_optional, submission_required, deleted_at), resources!module_day_id(id, type, title, content, description, order, deleted_at, instructor_only, published))')
     .eq('course_id', id)
     .is('deleted_at', null)
     .not('title', 'ilike', '%DO NOT PUBLISH%')
     .order('order', { ascending: true })
 
   const modules = (rawModules ?? [])
-    .filter(m => m.category === 'syllabus' && m.published === true)
+    .filter(m => m.category === 'syllabus' && isLive(m))
     .map(m => ({
       ...m,
       module_days: (m.module_days ?? [])
@@ -53,7 +54,7 @@ export default async function StudentCourseDetailPage({
           ...d,
           // Unpublished assignments are dropped here, not just hidden by the client accordion,
           // so their titles/due dates never reach the student's page payload.
-          assignments: (d.assignments ?? []).filter((a: { deleted_at: string | null; published?: boolean }) => !a.deleted_at && a.published === true),
+          assignments: (d.assignments ?? []).filter((a: { deleted_at: string | null; published?: boolean; publish_at?: string | null }) => !a.deleted_at && isLive(a)),
           resources: (d.resources ?? []).filter((r: { deleted_at: string | null; instructor_only?: boolean; published?: boolean }) => !r.deleted_at && !r.instructor_only && r.published !== false),
         })),
     }))
@@ -69,7 +70,7 @@ export default async function StudentCourseDetailPage({
     studentDb.from('resource_completions').select('resource_id').eq('user_id', viewer.viewerId),
     admin.from('quizzes').select('id, title, module_title, day_title, linked_day_id, max_attempts, due_at').eq('course_id', id).eq('published', true).eq('is_practice', false).is('deleted_at', null).or('day_title.not.is.null,linked_day_id.not.is.null'),
     dayIds.length > 0
-      ? supabase.from('assignments').select('id, title, due_date, published, is_optional, submission_required, module_day_id, linked_day_id').in('linked_day_id', dayIds).eq('published', true).is('deleted_at', null)
+      ? supabase.from('assignments').select('id, title, due_date, published, publish_at, is_optional, submission_required, module_day_id, linked_day_id').in('linked_day_id', dayIds).or(livePostgrestFilter()).is('deleted_at', null)
       : Promise.resolve({ data: [] }),
     dayIds.length > 0
       ? supabase.from('resources').select('id, type, title, content, description, order, linked_day_id').in('linked_day_id', dayIds).is('deleted_at', null).eq('instructor_only', false).eq('published', true)

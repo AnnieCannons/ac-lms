@@ -16,6 +16,7 @@ import { getExtensionRequestForStudent } from '@/lib/extension-actions'
 import { getAssignmentSkillsForStudent } from '@/lib/confidence-tracker-actions'
 import { isConfidenceRatingsEnabled } from '@/lib/feature-flags'
 import GoalCheckoff from '@/components/ui/GoalCheckoff'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export default async function StudentAssignmentPage({
   params,
@@ -33,9 +34,9 @@ export default async function StudentAssignmentPage({
 
   const { data: assignment } = await supabase
     .from('assignments')
-    .select('id, title, description, how_to_turn_in, due_date, module_day_id, published, submission_required, skill_tags, is_bonus, is_optional, goal_checkoff_label')
+    .select('id, title, description, how_to_turn_in, due_date, module_day_id, published, publish_at, submission_required, skill_tags, is_bonus, is_optional, goal_checkoff_label')
     .eq('id', assignmentId)
-    .eq('published', true)
+    .or(livePostgrestFilter())
     .single()
 
   if (!assignment) redirect(`/student/courses/${id}`)

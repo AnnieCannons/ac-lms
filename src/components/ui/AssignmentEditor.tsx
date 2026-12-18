@@ -10,6 +10,7 @@ import DatePicker from './DatePicker'
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges'
 import { trashAssignment } from '@/lib/trash-actions'
 import { removeAssignmentOverride } from '@/lib/override-actions'
+import { isLive, isScheduled, formatPublishAt } from '@/lib/publish-schedule'
 import BulkOverridePaste from '@/components/ui/BulkOverridePaste'
 import OverrideStudentChecklist from '@/components/ui/OverrideStudentChecklist'
 import { normalizeGoalLabel } from '@/lib/assignment-series'
@@ -54,6 +55,7 @@ interface Props {
     how_to_turn_in: string | null
     due_date: string | null
     published: boolean
+    publish_at?: string | null
     answer_key_url: string | null
     submission_required: boolean
     skill_tags: string[] | null
@@ -77,7 +79,7 @@ export default function AssignmentEditor({ courseId, enrollmentReadiness = false
   const [description, setDescription] = useState(assignment.description ?? '')
   const [howToTurnIn, setHowToTurnIn] = useState(assignment.how_to_turn_in ?? '')
   const [dueDate, setDueDate] = useState(() => assignment.due_date?.slice(0, 10) ?? '')
-  const [published, setPublished] = useState(assignment.published)
+  const [published, setPublished] = useState(isLive(assignment))
   const [submissionRequired, setSubmissionRequired] = useState(assignment.submission_required)
   const [isBonus, setIsBonus] = useState(assignment.is_bonus)
   const [isOptional, setIsOptional] = useState(assignment.is_optional)
@@ -245,6 +247,8 @@ export default function AssignmentEditor({ courseId, enrollmentReadiness = false
         how_to_turn_in: howToTurnIn || null,
         due_date: dueDate || null,
         published,
+        // Flipping publish state by hand cancels any schedule; leaving it alone keeps it.
+        ...(published !== isLive(assignment) ? { publish_at: null } : {}),
         submission_required: submissionRequired,
         is_bonus: isBonus,
         is_optional: isOptional,
@@ -400,7 +404,7 @@ export default function AssignmentEditor({ courseId, enrollmentReadiness = false
         >
           <span className={`w-2 h-2 rounded-full ${published ? 'bg-teal-primary' : 'bg-muted-text'}`} />
           {submissionRequired
-            ? (published ? 'Published' : 'Draft')
+            ? (published ? 'Published' : (isScheduled(assignment) ? `Scheduled · ${formatPublishAt(assignment.publish_at!)}` : 'Draft'))
             : (published ? 'In Gradebook' : 'Add to Gradebook')}
         </button>
         <button

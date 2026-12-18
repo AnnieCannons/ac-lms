@@ -80,6 +80,7 @@ A module represents a week or unit within a course.
 | `order` | int | Display order within the course |
 | `category` | text | `syllabus`, `career`, `level_up`, etc. |
 | `published` | boolean | Default: true |
+| `publish_at` | timestamptz | Nullable. Scheduled publishing: live when `published` OR `publish_at <= now()`; read through `src/lib/publish-schedule.ts` (`isLive` / `livePostgrestFilter`). Manual publish/unpublish clears it |
 | `skill_tags` | text[] | Default: `{}` — skill tags for Level Up modules (e.g. `['HTML','CSS']`) |
 | `deleted_at` | timestamptz | Nullable — soft-deleted modules (in trash); `IS NULL` = active |
 
@@ -130,6 +131,7 @@ An assignment attached to a module day.
 | `how_to_turn_in` | text | Rich HTML — how to submit |
 | `due_date` | timestamptz | |
 | `published` | boolean | Default: true — controls student visibility |
+| `publish_at` | timestamptz | Nullable. Scheduled publishing: live when `published` OR `publish_at <= now()`; read through `src/lib/publish-schedule.ts` (`isLive` / `livePostgrestFilter`). Manual publish/unpublish clears it |
 | `submission_required` | boolean | Default: true — false = instructor check-off only |
 | `answer_key_url` | text | Instructor-only answer key link |
 | `order` | int | Display order within the day |

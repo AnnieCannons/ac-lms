@@ -6,6 +6,7 @@ import ResizableSidebar from '@/components/ui/ResizableSidebar'
 import ResourceOutline from '@/components/ui/ResourceOutline'
 import StudentPageBanner from '@/components/ui/StudentPageBanner'
 import { getStudentCourseViewer } from '@/lib/student-course-viewer'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export default async function StudentClassResourcesPage({
   params,
@@ -33,7 +34,7 @@ export default async function StudentClassResourcesPage({
       .from('modules')
       .select('id, title, week_number, order, module_days(id, day_name, order, resources!module_day_id(id, type, title, content, description, order, instructor_only, published))')
       .eq('course_id', id)
-      .eq('published', true)
+      .or(livePostgrestFilter())
       .order('order', { ascending: true }),
     studentDb.from('resource_stars').select('resource_id').eq('user_id', viewer.viewerId),
     studentDb.from('resource_completions').select('resource_id').eq('user_id', viewer.viewerId),

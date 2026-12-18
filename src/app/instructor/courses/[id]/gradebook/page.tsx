@@ -6,6 +6,7 @@ import InstructorSidebar from '@/components/ui/InstructorSidebar'
 import { getInstructorOrTaAccess } from '@/lib/instructor-access'
 import GradebookGrid from '@/components/ui/GradebookGrid'
 import type { GradebookAssignment, GradebookModule, GradebookStudent, GradebookSubmission, GradebookOverride } from '@/components/ui/GradebookGrid'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export default async function GradebookPage({
   params,
@@ -29,7 +30,7 @@ export default async function GradebookPage({
   // Modules → days → published assignments
   const { data: modules } = await admin
     .from('modules')
-    .select('id, title, week_number, order, module_days(id, day_name, order, assignments!module_day_id(id, title, due_date, published, grader_id, submission_required, is_optional))')
+    .select('id, title, week_number, order, module_days(id, day_name, order, assignments!module_day_id(id, title, due_date, published, publish_at, grader_id, submission_required, is_optional))')
     .eq('course_id', id)
     .eq('category', 'syllabus')
     .is('deleted_at', null)
@@ -45,7 +46,7 @@ export default async function GradebookPage({
   const assignments: GradebookAssignment[] = (modules ?? []).flatMap(m =>
     (m.module_days ?? []).flatMap(d =>
       (d.assignments ?? [])
-        .filter(a => a.published)
+        .filter(a => isLive(a))
         .map(a => ({
           id: a.id,
           title: a.title,

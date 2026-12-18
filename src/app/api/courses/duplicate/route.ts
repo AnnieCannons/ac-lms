@@ -185,7 +185,7 @@ export async function POST(req: NextRequest) {
 
   let stats: Record<string, number>
   try {
-    const newModules = await insertAll('modules', modules.map(m => copyRow(m, { course_id: newCourse.id })))
+    const newModules = await insertAll('modules', modules.map(m => copyRow(m, { course_id: newCourse.id, publish_at: null })))
     const moduleIdMap = idMap(modules, newModules)
 
     const newDays = await insertAll('module_days', days.map(d => copyRow(d, { module_id: moduleIdMap.get(d.module_id)! })))
@@ -217,6 +217,7 @@ export async function POST(req: NextRequest) {
       due_date: shiftDueDate(a.due_date),
       grader_id: null,
       canvas_assignment_id: null,
+      publish_at: null, // a scheduled publish time belongs to the old cohort's calendar
     })))
     const assignmentIdMap = idMap(assignments, newAssignments)
 

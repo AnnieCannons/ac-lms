@@ -7,6 +7,7 @@ import type { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { isDueThisWeek } from '@/lib/date-utils'
 import { toEtDateStr } from '@/lib/weekly-report'
 import { collapseDoubleClicks } from '@/lib/grade-history'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export type AssignmentBucket = 'complete' | 'waiting-to-be-graded' | 'needs-revision' | 'missing' | 'due-this-week' | 'excused'
 
@@ -38,12 +39,12 @@ async function fetchCourseAssignments(
 ): Promise<CourseAssignment[]> {
   const { data: modules } = await admin
     .from('modules')
-    .select('title, module_days(assignments!module_day_id(id, title, due_date, submission_required, is_optional, deleted_at, published))')
+    .select('title, module_days(assignments!module_day_id(id, title, due_date, submission_required, is_optional, deleted_at, published, publish_at))')
     .eq('course_id', courseId)
-    .eq('published', true)
+    .or(livePostgrestFilter())
     .is('deleted_at', null)
 
-  type RawAssignment = { id: string; title: string; due_date: string | null; submission_required: boolean; is_optional: boolean | null; deleted_at: string | null; published: boolean }
+  type RawAssignment = { id: string; title: string; due_date: string | null; submission_required: boolean; is_optional: boolean | null; deleted_at: string | null; published: boolean; publish_at?: string | null }
   type RawDay = { assignments: RawAssignment[] }
   type RawModule = { title: string; module_days: RawDay[] }
 
@@ -51,7 +52,7 @@ async function fetchCourseAssignments(
   for (const m of (modules as RawModule[] ?? [])) {
     for (const d of m.module_days ?? []) {
       for (const a of d.assignments ?? []) {
-        if (!a.published || a.deleted_at || a.submission_required === false) continue
+        if (!isLive(a) || a.deleted_at || a.submission_required === false) continue
         assignments.push({ id: a.id, title: a.title, due_date: a.due_date, module_title: m.title, submission_required: a.submission_required, is_optional: !!a.is_optional })
       }
     }

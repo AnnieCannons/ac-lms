@@ -6,6 +6,7 @@ import InstructorTopNav from '@/components/ui/InstructorTopNav'
 import CourseGradesView from '@/components/ui/CourseGradesView'
 import InstructorSidebar from '@/components/ui/InstructorSidebar'
 import { getInstructorOrTaAccess } from '@/lib/instructor-access'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,9 +35,9 @@ export default async function CourseSubmissionsPage({
   // All modules → days → assignments for this course
   const { data: modules } = await admin
     .from('modules')
-    .select('id, title, week_number, order, module_days(id, day_name, order, assignments!module_day_id(id, title, due_date, published, submission_required, is_optional))')
+    .select('id, title, week_number, order, module_days(id, day_name, order, assignments!module_day_id(id, title, due_date, published, publish_at, submission_required, is_optional))')
     .eq('course_id', id)
-    .eq('published', true)
+    .or(livePostgrestFilter())
     .is('deleted_at', null)
     .order('order', { ascending: true })
 
@@ -52,7 +53,7 @@ export default async function CourseSubmissionsPage({
 
   const assignments: AssignmentMeta[] = (modules ?? []).flatMap(m =>
     (m.module_days ?? []).flatMap(d =>
-      (d.assignments ?? []).filter(a => a.published).map(a => ({
+      (d.assignments ?? []).filter(a => isLive(a)).map(a => ({
         id: a.id,
         title: a.title,
         due_date: a.due_date,
