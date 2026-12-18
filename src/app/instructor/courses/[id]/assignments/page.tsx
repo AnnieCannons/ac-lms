@@ -26,7 +26,7 @@ export default async function InstructorAssignmentsPage({
 
   const { data: rawModules } = await supabase
     .from("modules")
-    .select("id, title, week_number, order, category, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, deleted_at))")
+    .select("id, title, week_number, order, category, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, publish_at, deleted_at))")
     .eq("course_id", id)
     .is("deleted_at", null)
     .order("order", { ascending: true });

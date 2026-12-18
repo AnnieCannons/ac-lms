@@ -7,6 +7,7 @@ import ResizableSidebar from '@/components/ui/ResizableSidebar'
 import CourseOutlineAccordion from '@/components/ui/CourseOutlineAccordion'
 import StudentPageBanner from '@/components/ui/StudentPageBanner'
 import { getStudentCourseViewer } from '@/lib/student-course-viewer'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export default async function StudentCareerPage({
   params,
@@ -31,10 +32,10 @@ export default async function StudentCareerPage({
 
   const { data: rawModules } = await supabase
     .from('modules')
-    .select('*, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, order, deleted_at), resources!module_day_id(id, type, title, content, description, order, deleted_at, instructor_only, published))')
+    .select('*, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, publish_at, order, deleted_at), resources!module_day_id(id, type, title, content, description, order, deleted_at, instructor_only, published))')
     .eq('course_id', id)
     .eq('category', 'career')
-    .eq('published', true)
+    .or(livePostgrestFilter())
     .is('deleted_at', null)
     .not('title', 'ilike', '%DO NOT PUBLISH%')
     .order('order', { ascending: true })

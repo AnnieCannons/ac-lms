@@ -7,6 +7,7 @@ import InstructorSidebar from '@/components/ui/InstructorSidebar'
 import GradingGroupsManager from '@/components/ui/GradingGroupsManager'
 import { getInstructorOrTaAccess } from '@/lib/instructor-access'
 import { fillMissingWeeklyGroups } from '@/lib/weekly-rotation'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export default async function GradingGroupsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -51,15 +52,15 @@ export default async function GradingGroupsPage({ params }: { params: Promise<{ 
   // Modules (ordered): published only, no career/level_up category
   const { data: modulesWithDays } = await admin
     .from('modules')
-    .select('id, title, order, category, module_days(id, deleted_at, assignments!module_day_id(id, title, grader_id, deleted_at, published))')
+    .select('id, title, order, category, module_days(id, deleted_at, assignments!module_day_id(id, title, grader_id, deleted_at, published, publish_at))')
     .eq('course_id', id)
-    .eq('published', true)
+    .or(livePostgrestFilter())
     .is('deleted_at', null)
     .order('order')
 
   // Build assignmentModuleMap: assignmentId → moduleId
   // Only include published assignments from non-career modules
-  type RawAssignment = { id: string; title: string; grader_id: string | null; deleted_at: string | null; published: boolean }
+  type RawAssignment = { id: string; title: string; grader_id: string | null; deleted_at: string | null; published: boolean; publish_at?: string | null }
   type RawDay = { id: string; deleted_at: string | null; assignments?: RawAssignment[] }
   type RawModule = { id: string; title: string; order: number; category: string | null; module_days?: RawDay[] }
 
@@ -70,7 +71,7 @@ export default async function GradingGroupsPage({ params }: { params: Promise<{ 
     for (const day of m.module_days ?? []) {
       if (!day.deleted_at) {
         for (const a of day.assignments ?? []) {
-          if (!a.deleted_at && a.published !== false) {
+          if (!a.deleted_at && isLive(a)) {
             assignmentModuleMap.set(a.id, m.id)
             moduleIdsWithAssignments.add(m.id)
           }
@@ -89,7 +90,7 @@ export default async function GradingGroupsPage({ params }: { params: Promise<{ 
     .flatMap(m =>
       (m.module_days ?? [])
         .filter(d => !d.deleted_at)
-        .flatMap(d => (d.assignments ?? []).filter(a => !a.deleted_at && a.published !== false))
+        .flatMap(d => (d.assignments ?? []).filter(a => !a.deleted_at && isLive(a)))
     )
     .sort((a, b) => a.title.localeCompare(b.title))
 

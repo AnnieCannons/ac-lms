@@ -8,6 +8,7 @@ import { toggleResourceStar, toggleResourceComplete } from '@/lib/resource-actio
 import HtmlContent from '@/components/ui/HtmlContent'
 import WikiView from '@/components/ui/WikiView'
 import { quizBelongsToDay, moduleTitleSet } from '@/lib/quiz-day-match'
+import { isLive } from '@/lib/publish-schedule'
 
 const RESOURCE_ICONS: Record<string, string> = {
   video: '▶',
@@ -112,6 +113,7 @@ interface Assignment {
   title: string
   due_date: string | null
   published: boolean
+  publish_at?: string | null
   order?: number | null
   skill_tags?: string[] | null
   is_bonus?: boolean
@@ -207,7 +209,7 @@ function DayContent({
   quizzesForDay: Quiz[]
 }) {
   const publishedAssignments = [...(day.assignments ?? [])]
-    .filter(a => a.published && (showBonusAssignments || !a.is_bonus))
+    .filter(a => isLive(a) && (showBonusAssignments || !a.is_bonus))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
   const resources = [...(day.resources ?? [])].sort((a, b) => a.order - b.order)
   const dayWikis = day.wikis ?? []
@@ -424,7 +426,7 @@ export default function CourseOutlineAccordion({
       for (const day of [...(mod.module_days ?? [])].sort((a, b) => a.order - b.order)) {
         if (day.day_name.toLowerCase().includes(query)) results.push({ kind: 'day', module: mod, day })
         for (const a of day.assignments ?? []) {
-          if (a.published && a.title.toLowerCase().includes(query)) results.push({ kind: 'assignment', module: mod, day, assignment: a })
+          if (isLive(a) && a.title.toLowerCase().includes(query)) results.push({ kind: 'assignment', module: mod, day, assignment: a })
         }
         for (const r of day.resources ?? []) {
           if (r.title.toLowerCase().includes(query)) results.push({ kind: 'resource', module: mod, day, resource: r })
@@ -590,7 +592,7 @@ export default function CourseOutlineAccordion({
                 <div className="flex flex-col gap-2 px-6 pb-6">
                   {sortedDays.map(day => {
                     const isToday = isCurrentWeek && day.day_name === todayName
-                    const publishedAssignments = [...(day.assignments?.filter(a => a.published && (showBonusAssignments || !a.is_bonus)) ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+                    const publishedAssignments = [...(day.assignments?.filter(a => isLive(a) && (showBonusAssignments || !a.is_bonus)) ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
                     const resources = day.resources ?? []
                     const dayQuizzes = (quizzes ?? []).filter(q => quizBelongsToDay(q, day, module, courseModuleTitles))
                     // Excused work is still listed (greyed out) but isn't counted as something to do

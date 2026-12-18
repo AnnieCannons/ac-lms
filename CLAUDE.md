@@ -52,6 +52,9 @@ Next.js App Router + TypeScript + Supabase (Postgres/auth/RLS), no separate back
 
 Role model: `admin`/`instructor`/`student` live on `users.role` (global). `ta` is course-scoped, stored as plain text in `course_enrollments.role` — it is not a `users.role` value, so any role check that only looks at `users.role` will miss TAs. `instructor`/`staff`/`admin` are treated as globally trusted across all courses; `ta` access is valid only for the specific course they're enrolled in.
 
+### Scheduled publishing (modules + assignments)
+`modules.publish_at` / `assignments.publish_at` (nullable timestamptz). An item is live when `published = true` OR `publish_at <= now()`, and nothing flips `published` when the time arrives — **every reader must apply the check** via `src/lib/publish-schedule.ts` (`isLive(row)` in JS, `.or(livePostgrestFilter())` on queries, and select `publish_at` alongside `published`). A bare `.eq('published', true)` on modules/assignments will hide scheduled items that have gone live. Manual publish/unpublish uses `publishPatch()`, which clears the schedule; scheduling (`SchedulePublish`, Pacific time) saves `published=false` + `publish_at`. Course duplication resets `publish_at`. Resources, wikis and quizzes are not schedulable.
+
 ### Student preview mode
 Instructors can preview a course as a student without a second account: a `student-view=<courseId>` cookie (`src/lib/student-preview.ts`) makes student pages bypass the enrollment check for that instructor. `isStudentPreview()` itself re-verifies the caller is staff before honoring the cookie, so a student can't set it to escalate.
 

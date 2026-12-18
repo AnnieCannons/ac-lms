@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/client";
 import RichTextEditor from "@/components/ui/RichTextEditor";
 import DatePickerField from "@/components/ui/DatePickerField";
 import FileUpload from "@/components/ui/FileUpload";
+import SchedulePublish from "@/components/ui/SchedulePublish";
+import { isLive, isScheduled, publishPatch } from "@/lib/publish-schedule";
 import { RUBRIC_TEMPLATES, type RubricItem, type RubricTemplate } from "@/data/rubric-templates";
 import {
   DndContext,
@@ -54,6 +56,7 @@ type Assignment = {
   answer_key_url?: string | null;
   module_day_id: string;
   published: boolean;
+  publish_at?: string | null;
   submission_required?: boolean;
   is_bonus: boolean;
   /** Enrollment Readiness courses: false = "Doesn't count toward finishing" */
@@ -201,6 +204,7 @@ type Module = {
   course_id: string;
   category: string | null;
   published: boolean;
+  publish_at?: string | null;
   module_days: Day[];
   wikis?: Wiki[];
 };
@@ -217,6 +221,8 @@ type RelocateCtx = {
 };
 const RelocateContext = createContext<RelocateCtx | null>(null);
 const ReadOnlyContext = createContext(false);
+// Lets a module/assignment row report a new scheduled-publish time without threading props.
+const PublishAtContext = createContext<(kind: "module" | "assignment", id: string, publishAt: string | null) => void>(() => {});
 
 // ─── AssignmentCard ───────────────────────────────────────────────────────────
 
@@ -243,6 +249,7 @@ function AssignmentCard({
   onTogglePublished: (id: string, current: boolean) => void;
   onDuplicated: (assignment: DuplicatedAssignment, targetDayId: string) => void;
 }) {
+  const setPublishAt = useContext(PublishAtContext);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `assignment-${assignment.id}`,
     data: { type: "assignment", assignmentId: assignment.id, sourceDayId: dayId },
@@ -442,19 +449,20 @@ function AssignmentCard({
         {!readOnly && (
           <>
             <button
-              onClick={() => onTogglePublished(assignment.id, assignment.published)}
+              onClick={() => onTogglePublished(assignment.id, isLive(assignment))}
               className={`text-xs shrink-0 font-medium px-2 py-0.5 rounded-full border transition-colors ${
-                assignment.published
+                isLive(assignment)
                   ? "border-teal-primary text-teal-primary hover:bg-teal-primary hover:[color:var(--color-background)]"
                   : "border-border text-muted-text hover:border-teal-primary hover:text-teal-primary"
               }`}
               type="button"
-              aria-label={assignment.published ? "Published — click to unpublish" : "Draft — click to publish"}
+              aria-label={isLive(assignment) ? "Published — click to unpublish" : isScheduled(assignment) ? "Scheduled — click to publish now" : "Draft — click to publish"}
             >
               {(assignment.submission_required ?? true)
-                ? (assignment.published ? "Published" : "Draft")
-                : (assignment.published ? "In Gradebook" : "Add to Gradebook")}
+                ? (isLive(assignment) ? "Published" : isScheduled(assignment) ? "Scheduled" : "Draft")
+                : (isLive(assignment) ? "In Gradebook" : "Add to Gradebook")}
             </button>
+            <SchedulePublish table="assignments" id={assignment.id} published={assignment.published} publishAt={assignment.publish_at} onChanged={(iso) => setPublishAt("assignment", assignment.id, iso)} />
             <button
               onClick={() => onDelete(assignment.id, assignment.title)}
               className="text-muted-text hover:text-red-400 shrink-0"
@@ -501,6 +509,7 @@ function AssignmentFullView({
   defaultTemplateId?: string;
   onDirtyChange: (dirty: boolean) => void;
 }) {
+  const setPublishAt = useContext(PublishAtContext);
   const supabase = createClient();
   const ctx = useContext(RelocateContext);
   const assignment = view.mode === "view" ? view.assignment : null;
@@ -736,16 +745,17 @@ function AssignmentFullView({
                   {assignment.is_bonus ? "★ Bonus" : "Bonus?"}
                 </button>
                 <button
-                  onClick={() => onTogglePublished(assignment.id, assignment.published)}
+                  onClick={() => onTogglePublished(assignment.id, isLive(assignment))}
                   className={`text-xs font-medium px-3 py-1 rounded-full border transition-colors ${
-                    assignment.published
+                    isLive(assignment)
                       ? "border-teal-primary text-teal-primary hover:bg-teal-primary hover:[color:var(--color-background)]"
                       : "border-border text-muted-text hover:border-muted-text hover:text-dark-text"
                   }`}
                   type="button"
                 >
-                  {assignment.published ? "● Published" : "○ Draft"}
+                  {isLive(assignment) ? "● Published" : isScheduled(assignment) ? "◔ Scheduled" : "○ Draft"}
                 </button>
+                <SchedulePublish table="assignments" id={assignment.id} published={assignment.published} publishAt={assignment.publish_at} onChanged={(iso) => setPublishAt("assignment", assignment.id, iso)} />
               </>
             )}
             {view.mode === "view" && !editing && assignment && (
@@ -2279,6 +2289,7 @@ function SortableModule({
   onRegisterResources: (dayId: string, getResources: () => Resource[], setResources: React.Dispatch<React.SetStateAction<Resource[]>>) => void;
   onResourceCreated: (moduleId: string, day: { id: string; day_name: string; isNew: boolean }) => void;
 }) {
+  const setPublishAt = useContext(PublishAtContext);
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({
       id: `module-${module.id}`,
@@ -2449,17 +2460,20 @@ function SortableModule({
         )}
         {!readOnly && (
           <button
-            onClick={(e) => { e.stopPropagation(); onToggleModulePublished(module.id, module.published); }}
+            onClick={(e) => { e.stopPropagation(); onToggleModulePublished(module.id, isLive(module)); }}
             className={`text-xs shrink-0 font-medium px-2 py-0.5 rounded-full border transition-colors ${
-              module.published
+              isLive(module)
                 ? "border-teal-primary text-teal-primary hover:bg-teal-primary hover:[color:var(--color-background)]"
                 : "border-border text-muted-text hover:border-teal-primary hover:text-teal-primary"
             }`}
             type="button"
-            aria-label={module.published ? "Published — click to unpublish" : "Draft — click to publish"}
+            aria-label={isLive(module) ? "Published — click to unpublish" : isScheduled(module) ? "Scheduled — click to publish now" : "Draft — click to publish"}
           >
-            {module.published ? "Published" : "Draft"}
+            {isLive(module) ? "Published" : isScheduled(module) ? "Scheduled" : "Draft"}
           </button>
+        )}
+        {!readOnly && (
+          <SchedulePublish table="modules" id={module.id} published={module.published} publishAt={module.publish_at} onChanged={(iso) => setPublishAt("module", module.id, iso)} />
         )}
         {!readOnly && (
           <span onClick={e => e.stopPropagation()}>
@@ -3304,9 +3318,9 @@ export default function CourseEditor({
   };
 
   const updateModulePublished = async (moduleId: string, current: boolean) => {
-    const { error } = await supabase.from("modules").update({ published: !current }).eq("id", moduleId);
+    const { error } = await supabase.from("modules").update(publishPatch(!current)).eq("id", moduleId);
     if (error) { console.error("updateModulePublished failed:", error.message, error.code); return; }
-    setModules((prev) => prev.map((m) => m.id === moduleId ? { ...m, published: !current } : m));
+    setModules((prev) => prev.map((m) => m.id === moduleId ? { ...m, published: !current, publish_at: null } : m));
   };
 
   const updateModuleTitle = async (moduleId: string, title: string) => {
@@ -3581,21 +3595,42 @@ export default function CourseEditor({
   };
 
   const togglePublished = async (assignmentId: string, current: boolean) => {
-    await supabase.from("assignments").update({ published: !current }).eq("id", assignmentId);
+    await supabase.from("assignments").update(publishPatch(!current)).eq("id", assignmentId);
     setModules((prev) =>
       prev.map((m) => ({
         ...m,
         module_days: m.module_days.map((d) => ({
           ...d,
           assignments: (d.assignments ?? []).map((a) =>
-            a.id === assignmentId ? { ...a, published: !current } : a
+            a.id === assignmentId ? { ...a, published: !current, publish_at: null } : a
           ),
         })),
       }))
     );
     setActiveView((prev) =>
       prev?.mode === "view" && prev.assignment.id === assignmentId
-        ? { ...prev, assignment: { ...prev.assignment, published: !current } }
+        ? { ...prev, assignment: { ...prev.assignment, published: !current, publish_at: null } }
+        : prev
+    );
+  };
+
+  const handlePublishAtChanged = (kind: "module" | "assignment", id: string, publishAt: string | null) => {
+    if (kind === "module") {
+      setModules((prev) => prev.map((m) => m.id === id ? { ...m, published: false, publish_at: publishAt } : m));
+      return;
+    }
+    setModules((prev) =>
+      prev.map((m) => ({
+        ...m,
+        module_days: m.module_days.map((d) => ({
+          ...d,
+          assignments: (d.assignments ?? []).map((a) => a.id === id ? { ...a, published: false, publish_at: publishAt } : a),
+        })),
+      }))
+    );
+    setActiveView((prev) =>
+      prev?.mode === "view" && prev.assignment.id === id
+        ? { ...prev, assignment: { ...prev.assignment, published: false, publish_at: publishAt } }
         : prev
     );
   };
@@ -3889,6 +3924,7 @@ export default function CourseEditor({
 
   return (
     <ReadOnlyContext.Provider value={readOnly}>
+    <PublishAtContext.Provider value={handlePublishAtChanged}>
     <RelocateContext.Provider value={{ weekOptions, weekModules, relocateAssignment, relocateAssignmentToModule, relocateResource, relocateResourceToModule }}>
     <>
       {activeView && (
@@ -4077,6 +4113,7 @@ export default function CourseEditor({
 
     </>
     </RelocateContext.Provider>
+    </PublishAtContext.Provider>
     </ReadOnlyContext.Provider>
   );
 }

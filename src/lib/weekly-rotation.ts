@@ -10,6 +10,7 @@
 
 import type { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { fetchAllRows } from '@/lib/supabase/paginate'
+import { livePostgrestFilter } from '@/lib/publish-schedule'
 
 type AdminClient = ReturnType<typeof createServiceSupabaseClient>
 
@@ -35,7 +36,7 @@ async function loadRotationContext(admin: AdminClient, courseId: string): Promis
     admin.from('modules')
       .select('id, order, category')
       .eq('course_id', courseId)
-      .eq('published', true)
+      .or(livePostgrestFilter())
       .is('deleted_at', null)
       .order('order'),
   ])
@@ -63,7 +64,7 @@ async function loadRotationContext(admin: AdminClient, courseId: string): Promis
         .select('module_day_id')
         .in('module_day_id', [...dayModuleMap.keys()])
         .is('deleted_at', null)
-        .eq('published', true)
+        .or(livePostgrestFilter())
       for (const a of assignmentDays ?? []) {
         const mid = dayModuleMap.get(a.module_day_id)
         if (mid) moduleIdsWithAssignments.add(mid)

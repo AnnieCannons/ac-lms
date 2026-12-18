@@ -6,6 +6,7 @@ import StudentWorkList, { type WorkAssignment } from '@/components/ui/StudentWor
 import StudentPageBanner from '@/components/ui/StudentPageBanner'
 import { getStudentCourseViewer } from '@/lib/student-course-viewer'
 import { getCourseWeekNumber } from '@/lib/date-utils'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export default async function MyWorkPage({
   params,
@@ -26,14 +27,14 @@ export default async function MyWorkPage({
 
   const { data: rawModulesWork } = await supabase
     .from('modules')
-    .select('id, title, week_number, order, module_days(id, deleted_at, assignments!module_day_id(id, title, due_date, is_bonus, is_optional, deleted_at, published))')
+    .select('id, title, week_number, order, module_days(id, deleted_at, assignments!module_day_id(id, title, due_date, is_bonus, is_optional, deleted_at, published, publish_at))')
     .eq('course_id', id)
     .is('deleted_at', null)
     .order('order', { ascending: true })
   const modules = (rawModulesWork ?? []).map(m => {
     const days = (m.module_days ?? [])
       .filter(d => !d.deleted_at)
-      .map(d => ({ ...d, assignments: (d.assignments ?? []).filter(a => !a.deleted_at && a.published) }))
+      .map(d => ({ ...d, assignments: (d.assignments ?? []).filter(a => !a.deleted_at && isLive(a)) }))
     return { ...m, module_days: days }
   })
 

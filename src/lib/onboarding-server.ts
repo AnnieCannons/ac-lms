@@ -30,6 +30,7 @@ import {
   type Shipment,
   type StudentNeeds,
 } from '@/lib/hardware-shipping'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 // Server-only loaders for New Student Onboarding. Callers check access first and pass in
 // a service-role client. See _plans/new-student-onboarding-roadmap.md.
@@ -77,9 +78,9 @@ export async function loadCohorts(admin: Admin): Promise<CohortCourse[]> {
  */
 export async function loadOnboardingAssignments(admin: Admin, courseId: string): Promise<OnboardingAssignment[]> {
   const { data: modules } = await admin.from('modules')
-    .select('id, title, order, published').eq('course_id', courseId).is('deleted_at', null)
-  const visible = ((modules ?? []) as { id: string; title: string | null; order: number | null; published: boolean | null }[])
-    .filter(m => m.published === true && !/DO NOT PUBLISH/i.test(m.title ?? ''))
+    .select('id, title, order, published, publish_at').eq('course_id', courseId).is('deleted_at', null)
+  const visible = ((modules ?? []) as { id: string; title: string | null; order: number | null; published: boolean | null; publish_at: string | null }[])
+    .filter(m => isLive(m) && !/DO NOT PUBLISH/i.test(m.title ?? ''))
   if (visible.length === 0) return []
   const moduleOrder = new Map(visible.map(m => [m.id, m.order ?? 0]))
 
@@ -93,7 +94,7 @@ export async function loadOnboardingAssignments(admin: Admin, courseId: string):
   for (const part of chunks(dayRows.map(d => d.id))) {
     const { data } = await admin.from('assignments')
       .select('id, title, due_date, submission_required, counts_toward_onboarding, is_optional, is_bonus, order, module_day_id')
-      .in('module_day_id', part).eq('published', true).is('deleted_at', null)
+      .in('module_day_id', part).or(livePostgrestFilter()).is('deleted_at', null)
     rows.push(...((data ?? []) as typeof rows))
   }
   const key = (a: (typeof rows)[number]) => {

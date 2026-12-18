@@ -10,6 +10,7 @@ import ResizableSidebar from '@/components/ui/ResizableSidebar'
 import StudentCourseNav from '@/components/ui/StudentCourseNav'
 import WikiView from '@/components/ui/WikiView'
 import { quizBelongsToDay, moduleTitleSet } from '@/lib/quiz-day-match'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 function stripHtml(html: string): string {
   return html
@@ -71,8 +72,8 @@ export default async function StudentDayDetailPage({
   type DayAssignment = { id: string; title: string; description: string | null; due_date: string | null; skill_tags?: string[] | null; is_bonus?: boolean; careerDev?: boolean }
 
   const [{ data: nativeAssignments }, { data: crossAssignments }] = await Promise.all([
-    supabase.from('assignments').select('id, title, description, due_date, skill_tags, is_bonus').eq('module_day_id', dayId).eq('published', true).is('deleted_at', null).order('due_date', { ascending: true }),
-    supabase.from('assignments').select('id, title, description, due_date, skill_tags, is_bonus').eq('linked_day_id', dayId).eq('published', true).is('deleted_at', null).order('due_date', { ascending: true }),
+    supabase.from('assignments').select('id, title, description, due_date, skill_tags, is_bonus').eq('module_day_id', dayId).or(livePostgrestFilter()).is('deleted_at', null).order('due_date', { ascending: true }),
+    supabase.from('assignments').select('id, title, description, due_date, skill_tags, is_bonus').eq('linked_day_id', dayId).or(livePostgrestFilter()).is('deleted_at', null).order('due_date', { ascending: true }),
   ])
 
   const assignments: DayAssignment[] = [

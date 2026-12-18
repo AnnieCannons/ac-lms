@@ -8,6 +8,7 @@ import InlineDueDatePicker from './InlineDueDatePicker'
 import { formatDueDate } from '@/lib/date-utils'
 import AssignmentSeriesPanel from './AssignmentSeriesPanel'
 import type { SeriesInfo } from '@/lib/assignment-series-actions'
+import { isLive, isScheduled, formatPublishAt } from '@/lib/publish-schedule'
 
 interface ChecklistItem {
   id: string
@@ -32,6 +33,7 @@ interface Assignment {
   how_to_turn_in: string | null
   due_date: string | null
   published: boolean
+  publish_at?: string | null
   answer_key_url: string | null
   submission_required: boolean
   skill_tags: string[] | null
@@ -136,8 +138,8 @@ export default function AssignmentViewEdit({ courseId, assignment: initialAssign
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-bold text-dark-text">{decodeHtml(assignment.title)}</h1>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${assignment.published ? 'border-teal-primary text-teal-primary' : 'border-border text-muted-text'}`}>
-              {assignment.published ? '● Published' : '○ Draft'}
+            <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${isLive(assignment) ? 'border-teal-primary text-teal-primary' : 'border-border text-muted-text'}`}>
+              {isLive(assignment) ? '● Published' : isScheduled(assignment) ? `◔ Goes live ${formatPublishAt(assignment.publish_at!)}` : '○ Draft'}
             </span>
             {assignment.submission_required && (
               <span className="badge-amber text-xs font-medium px-2.5 py-1 rounded-full border">Submission required</span>

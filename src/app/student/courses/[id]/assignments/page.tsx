@@ -8,6 +8,7 @@ import ResizableSidebar from '@/components/ui/ResizableSidebar'
 import ResourceOutline from '@/components/ui/ResourceOutline'
 import PageRefresher from '@/components/ui/PageRefresher'
 import { getStudentOverrides } from '@/lib/student-overrides'
+import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,9 +31,9 @@ export default async function StudentAssignmentsPage({
 
   const { data: rawModules } = await supabase
     .from('modules')
-    .select('id, title, week_number, order, category, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, is_bonus, is_optional, submission_required, deleted_at))')
+    .select('id, title, week_number, order, category, module_days(id, day_name, order, deleted_at, assignments!module_day_id(id, title, due_date, published, publish_at, is_bonus, is_optional, submission_required, deleted_at))')
     .eq('course_id', id)
-    .eq('published', true)
+    .or(livePostgrestFilter())
     .is('deleted_at', null)
     .order('order', { ascending: true })
 
@@ -43,9 +44,9 @@ export default async function StudentAssignmentsPage({
       ...m,
       module_days: (m.module_days ?? [])
         .filter((d: { deleted_at: string | null }) => !d.deleted_at)
-        .map((d: { id: string; day_name: string; order: number; assignments?: Array<{ id: string; title: string; due_date: string | null; published: boolean; is_bonus?: boolean; deleted_at?: string | null }> }) => ({
+        .map((d: { id: string; day_name: string; order: number; assignments?: Array<{ id: string; title: string; due_date: string | null; published: boolean; publish_at?: string | null; is_bonus?: boolean; deleted_at?: string | null }> }) => ({
           ...d,
-          assignments: (d.assignments ?? []).filter((a) => a.published && !a.deleted_at),
+          assignments: (d.assignments ?? []).filter((a) => isLive(a) && !a.deleted_at),
         })),
     }))
 
