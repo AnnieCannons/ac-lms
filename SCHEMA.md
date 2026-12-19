@@ -857,6 +857,27 @@ A placement runs 4 months from the 1st of its term's month (Jan → May 1, May �
 
 ---
 
+### apprenticeship_matches
+Students tagged with an apprenticeship company for a term, on the Apprenticeship Matching page (`/instructor/partnerships/matching`). The companies offered for a term are those with a `partner_apprentice_placements` row for it (their `count` is shown as seats); a match isn't linked to that row, so it survives the row being edited or removed (the company is then shown as no longer confirmed).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | Primary key |
+| `partner_id` | uuid | FK → partners, CASCADE DELETE |
+| `student_id` | uuid | FK → users, CASCADE DELETE (students only, checked in the action) |
+| `term` | text | `january`, `may`, `september` |
+| `year` | integer | 2000–2100 |
+| `shared` | boolean | Student's profile shared with the company. Default: false |
+| `interviewed` | boolean | Default: false |
+| `placed` | boolean | Default: false |
+| `notes` | text | Nullable, up to 1000 characters |
+| `created_by` | uuid | FK → users, nullable |
+| `created_at` / `updated_at` | timestamptz | Default: now() |
+
+Unique on `(partner_id, student_id, term, year)`. RLS: staff and admin only. The steps are kept in order by the app (`applyStepChange` in `src/lib/apprenticeship-matching.ts`): ticking Placed also ticks Shared and Interviewed; unticking Shared unticks the rest. Because `users` has two FKs from this table, embeds must name `apprenticeship_matches_student_id_fkey`.
+
+---
+
 ### partner_outreach_targets
 How many companies of each size to add to the Sales Pipeline over a period, edited from the Outreach targets panel at the top of the pipeline tab.
 

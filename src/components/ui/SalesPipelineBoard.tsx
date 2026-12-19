@@ -153,7 +153,7 @@ export default function SalesPipelineBoard({ deals, firms, onSaveDeal }: {
   )
 }
 
-/** Compact conversion rate card; counts finished placements only, like the "Apprentices converted" KPI. */
+/** Compact conversion rate card; counts finished placements plus apprentices already converted, like the "Apprentices converted" KPI. */
 export function ConversionRateCard({ deals }: { deals: PipelineDeal[] }) {
   const today = useToday()
   const summary = useMemo(() => summarizePipeline(deals, today), [deals, today])
@@ -165,16 +165,16 @@ export function ConversionRateCard({ deals }: { deals: PipelineDeal[] }) {
   let detail: string | null = null
   if (today) {
     detail = summary.finishedPlaced > 0
-      ? `${summary.finishedConverted} of ${summary.finishedPlaced} apprentices with finished placements converted`
-      : 'No finished placements yet'
+      ? `${summary.finishedConverted} of ${summary.finishedPlaced} apprentices with a known outcome converted`
+      : 'No outcomes yet'
   }
 
   return (
     <section aria-labelledby="conversion-heading" className="rounded-xl border border-border bg-surface px-5 py-4 border-l-4 border-l-purple-300 max-w-sm">
       <h2 id="conversion-heading" className="text-xs font-semibold text-muted-text uppercase tracking-wide">Conversion rate</h2>
       <p className="text-3xl font-bold text-dark-text mt-1">{today ? formatPercent(summary.conversionRate) : '—'}</p>
-      {/* {detail && <p className="text-xs text-muted-text mt-0.5">{detail}</p>}
-      {today && pending.length > 0 && <p className="text-xs text-muted-text">Not counted yet: {pending.join(' · ')}</p>} */}
+      {/* {detail && <p className="text-xs text-muted-text mt-0.5">{detail}</p>} */}
+      {today && pending.length > 0 && <p className="text-xs text-muted-text mt-0.5">Not counted yet: {pending.join(' · ')}</p>}
     </section>
   )
 }
@@ -182,8 +182,8 @@ export function ConversionRateCard({ deals }: { deals: PipelineDeal[] }) {
 function conversionDetail(summary: ReturnType<typeof summarizePipeline>, today: string | null): string {
   if (!today) return `— conversion rate · ${plural(summary.convertingPartners, 'partner')}`
   const rate = summary.finishedPlaced > 0
-    ? `${formatPercent(summary.conversionRate)} conversion rate (${summary.finishedConverted} of ${summary.finishedPlaced} with finished placements)`
-    : 'No finished placements yet, so no conversion rate'
+    ? `${formatPercent(summary.conversionRate)} conversion rate (${summary.finishedConverted} of ${summary.finishedPlaced} with a known outcome)`
+    : 'No finished placements or conversions yet, so no conversion rate'
   const pending = [
     summary.inPlacement > 0 ? `${summary.inPlacement} still in placement` : null,
     summary.upcoming > 0 ? `${summary.upcoming} starting later` : null,

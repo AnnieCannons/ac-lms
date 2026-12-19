@@ -223,7 +223,7 @@ describe('apprentice placements', () => {
     expect(placementPhase({ term: 'january', year: 2027 }, '2026-11-09')).toBe('upcoming')
   })
 
-  it('leaves unfinished placements out of the conversion rate but still counts them', () => {
+  it('counts conversions from unfinished placements right away, and waits on the rest', () => {
     const totals = totalPlacements([
       placement({ term: 'may', year: 2026, count: 4, convertedCount: 3 }),
       placement({ term: 'september', year: 2026, count: 5, convertedCount: 1 }),
@@ -231,14 +231,19 @@ describe('apprentice placements', () => {
     ], '2026-11-09')
     expect(totals).toMatchObject({
       placed: 11, converted: 4,
-      finishedPlaced: 4, finishedConverted: 3, conversionRate: 0.75,
-      inPlacement: 5, upcoming: 2,
+      finishedPlaced: 5, finishedConverted: 4, conversionRate: 0.8,
+      inPlacement: 4, upcoming: 2,
     })
   })
 
-  it('has no conversion rate before any placement finishes, or without today', () => {
+  it('has a conversion rate once someone converts, even before any placement finishes', () => {
+    const totals = totalPlacements([placement({ term: 'september', year: 2026, count: 3, convertedCount: 1 })], '2026-11-09')
+    expect(totals).toMatchObject({ finishedPlaced: 1, finishedConverted: 1, conversionRate: 1, inPlacement: 2 })
+  })
+
+  it('has no conversion rate before any placement finishes or converts, or without today', () => {
     const placements = [placement({ term: 'september', year: 2026, count: 3, convertedCount: 1 })]
-    expect(totalPlacements(placements, '2026-11-09').conversionRate).toBeNull()
+    expect(totalPlacements([placement({ term: 'september', year: 2026, count: 3 })], '2026-11-09').conversionRate).toBeNull()
     expect(totalPlacements(placements).conversionRate).toBeNull()
     expect(totalPlacements(placements).inPlacement).toBe(0)
   })
