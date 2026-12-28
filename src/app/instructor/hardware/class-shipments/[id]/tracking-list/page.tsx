@@ -16,7 +16,7 @@ export default async function TrackingListPage({ params }: { params: Promise<{ i
   const view = await loadClassShipment(createServiceSupabaseClient(), id)
   if (!view) notFound()
   const base = `/instructor/hardware/class-shipments/${id}`
-  const rows = trackingList(view.rows.map(r => ({ name: r.student.name ?? r.student.email, boxes: r.boxes })))
+  const rows = trackingList(view.rows.map(r => ({ name: r.student.name ?? r.student.email, email: r.student.email, boxes: r.boxes })))
 
   return (
     <HardwareShell viewer={viewer} active="class-shipments" breadcrumbs={[{ label: 'Class shipments', href: '/instructor/hardware/class-shipments' }, { label: view.shipment.name, href: base }, { label: 'Tracking list' }]}>

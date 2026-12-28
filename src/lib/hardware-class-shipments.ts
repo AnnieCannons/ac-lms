@@ -225,7 +225,7 @@ export function repeatedTracking(numbers: string[]): string[] {
 
 // ── Tracking list (for emailing students) ────────────────────────────────────
 
-export const TRACKING_LIST_COLUMNS = ['Name', 'Laptop tracking', 'Hotspot tracking', 'Booster tracking'] as const
+export const TRACKING_LIST_COLUMNS = ['Name', 'Email address', 'Laptop tracking', 'Hotspot tracking', 'Booster tracking'] as const
 
 /**
  * One row per student, blank where nothing has shipped. The carrier goes in front of the
@@ -234,14 +234,15 @@ export const TRACKING_LIST_COLUMNS = ['Name', 'Laptop tracking', 'Hotspot tracki
  */
 export function trackingList(rows: {
   name: string
+  email: string
   boxes: { kinds: DeviceKind[]; shipment: { carrier: Carrier; tracking_number: string } | null }[]
 }[]): string[][] {
-  return rows.map(({ name, boxes }) => {
+  return rows.map(({ name, email, boxes }) => {
     const tracking = (kind: DeviceKind) => {
       const shipment = boxes.find(b => b.kinds.includes(kind))?.shipment
       return shipment ? `${CARRIER_LABELS[shipment.carrier]} ${shipment.tracking_number}` : ''
     }
-    return [name, tracking('laptop'), tracking('hotspot'), tracking('booster')]
+    return [name, email, tracking('laptop'), tracking('hotspot'), tracking('booster')]
   })
 }
 

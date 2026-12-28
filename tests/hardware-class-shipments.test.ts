@@ -94,13 +94,13 @@ describe('tracking list', () => {
   const ups = { carrier: 'ups' as const, tracking_number: '1Z9' }
   it('puts each device’s tracking in its own column, the same number when they share a box', () => {
     expect(trackingList([
-      { name: 'Ana', boxes: [{ kinds: ['laptop', 'hotspot'], shipment: usps }] },
-      { name: 'Bea', boxes: [{ kinds: ['laptop'], shipment: usps }, { kinds: ['booster'], shipment: ups }] },
-      { name: 'Cam', boxes: [{ kinds: ['laptop'], shipment: null }] },
+      { name: 'Ana', email: 'ana@x.org', boxes: [{ kinds: ['laptop', 'hotspot'], shipment: usps }] },
+      { name: 'Bea', email: 'bea@x.org', boxes: [{ kinds: ['laptop'], shipment: usps }, { kinds: ['booster'], shipment: ups }] },
+      { name: 'Cam', email: 'cam@x.org', boxes: [{ kinds: ['laptop'], shipment: null }] },
     ])).toEqual([
-      ['Ana', 'USPS 9400111899223344556677', 'USPS 9400111899223344556677', ''],
-      ['Bea', 'USPS 9400111899223344556677', '', 'UPS 1Z9'],
-      ['Cam', '', '', ''],
+      ['Ana', 'ana@x.org', 'USPS 9400111899223344556677', 'USPS 9400111899223344556677', ''],
+      ['Bea', 'bea@x.org', 'USPS 9400111899223344556677', '', 'UPS 1Z9'],
+      ['Cam', 'cam@x.org', '', '', ''],
     ])
   })
   it('pastes and downloads safely', () => {
