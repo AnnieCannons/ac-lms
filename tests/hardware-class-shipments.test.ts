@@ -115,6 +115,7 @@ describe('tracking list', () => {
     const boxes = [{ kinds: ['booster' as const], shipment: { carrier: 'amazon' as const, tracking_number: '' } }]
     expect(trackingList([{ name: 'Ana', email: 'a', boxes }])[0][4]).toBe('Shipped by Amazon')
     expect(trackingEmail('Ana', boxes)).toBe('Hi Ana,\n\nYour equipment is on the way:\n\nWifi booster: Shipped by Amazon')
+    expect(trackingEmail('Ana', [{ kinds: ['booster'], shipment: { carrier: 'amazon', tracking_number: '', arriving_by: '2027-01-03' } }])).toContain('Wifi booster: Shipped by Amazon, arriving by Jan 3, 2027')
   })
   it('pastes and downloads safely', () => {
     expect(toTsv([['A\tb', 'x'], ['=HYPERLINK(1)', '']])).toBe("A b\tx\n'=HYPERLINK(1)\t")

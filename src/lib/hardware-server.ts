@@ -4,6 +4,7 @@ import { currentSubscription, type Subscription } from '@/lib/hardware-reminders
 import {
   INTERNET_SOON_DAYS,
   PLAN_COLUMNS,
+  arrivalOverdue,
   SHIPMENT_CHECK_DAYS,
   SHIPMENT_COLUMNS,
   nextRenewal,
@@ -315,7 +316,7 @@ export async function loadShippingAttention(admin: Admin, today: string): Promis
     admin.from('hardware_shipments').select(SHIPMENT_COLUMNS).is('received_at', null).lte('shipped_on', cutoff).order('shipped_on'),
     admin.from('hardware_internet_plans').select(PLAN_COLUMNS),
   ])
-  const late = (shipments as Shipment[] | null) ?? []
+  const late = ((shipments as Shipment[] | null) ?? []).filter(s => arrivalOverdue(s, today))
   const billing = ((plans as InternetPlan[] | null) ?? [])
     .map(plan => ({ plan, next: nextRenewal(plan, today) }))
     .filter((p): p is { plan: InternetPlan; next: string } => !!p.next && p.next <= soon)

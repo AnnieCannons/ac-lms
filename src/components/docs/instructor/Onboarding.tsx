@@ -95,7 +95,7 @@ export default function Onboarding() {
           <DocStep number={1}>Buy and print the label on Pirate Ship, and box everything up.</DocStep>
           <DocStep number={2}>
             Click <strong>Ship…</strong> next to the student. Pick the laptop (and hotspot or booster) going in the box, the
-            carrier and the tracking number (optional for Amazon).
+            carrier and the tracking number (for Amazon, the date it should arrive).
           </DocStep>
           <DocStep number={3}>
             Click <strong>Mark shipped</strong>. The devices are loaned to the student, and they get a bell, a Slack DM and an
@@ -104,7 +104,7 @@ export default function Onboarding() {
           <DocP>
             Until then, the student&apos;s My Equipment says &ldquo;We&apos;re preparing to ship your laptop.&rdquo; When it arrives they
             click <strong>I got it</strong>. If they don&apos;t, the box shows on Hardware → Needs attention after a week, and you
-            can mark it arrived from their Hardware page. Typo in a tracking number? Use <strong>Fix tracking</strong> there.
+            can mark it arrived from their Hardware page. Typo in a tracking number, or a new arrival date? Use <strong>Edit shipment</strong> there.
           </DocP>
           <DocH3>Comcast NOW</DocH3>
           <DocP>

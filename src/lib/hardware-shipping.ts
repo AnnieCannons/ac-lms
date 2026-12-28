@@ -1,7 +1,7 @@
 // Pure rules for what a student needs, shipping and Comcast NOW plans (no database access).
 // Part of New Student Onboarding — see _plans/new-student-onboarding-roadmap.md.
 
-import { KIND_LABELS, type DeviceKind, type HardwareEvent } from '@/lib/hardware'
+import { formatDateOnly, KIND_LABELS, type DeviceKind, type HardwareEvent } from '@/lib/hardware'
 
 // ── What a student needs ─────────────────────────────────────────────────────
 
@@ -85,14 +85,40 @@ export function normalizeTracking(n: string): string {
   return n.replace(/\s+/g, '').trim()
 }
 
-/** Amazon often gives no tracking number, so it can be left blank (saved as ''). */
-export function trackingOptional(carrier: Carrier): boolean {
+/** Amazon gives an arrival date instead of a tracking number (which is saved as ''). */
+export function usesArrivalDate(carrier: Carrier): boolean {
   return carrier === 'amazon'
 }
 
-/** "USPS 9400…", or "Shipped by Amazon" when there's no number. */
-export function shipmentLabel(s: { carrier: Carrier; tracking_number: string }): string {
-  return s.tracking_number ? `${CARRIER_LABELS[s.carrier]} ${s.tracking_number}` : `Shipped by ${CARRIER_LABELS[s.carrier]}`
+/** The parts of a shipment that say how to follow it. */
+export type ShipmentTracking = { carrier: Carrier; tracking_number: string; arriving_by?: string | null }
+
+/** "USPS 9400…", or without a number "Shipped by Amazon, arriving by Jan 3, 2027". */
+export function shipmentLabel(s: ShipmentTracking): string {
+  if (s.tracking_number) return `${CARRIER_LABELS[s.carrier]} ${s.tracking_number}`
+  return `Shipped by ${CARRIER_LABELS[s.carrier]}${s.arriving_by ? `, arriving by ${formatDateOnly(s.arriving_by)}` : ''}`
+}
+
+/**
+ * What to save for a carrier: Amazon keeps only the arrival date, every other carrier only the
+ * number, so switching carrier never leaves the other one behind.
+ */
+export function cleanTracking(input: { carrier: Carrier; trackingNumber: string; arrivingBy?: string }): { trackingNumber: string; arrivingBy: string } {
+  return usesArrivalDate(input.carrier)
+    ? { trackingNumber: '', arrivingBy: (input.arrivingBy ?? '').trim() }
+    : { trackingNumber: normalizeTracking(input.trackingNumber ?? ''), arrivingBy: '' }
+}
+
+/** What's wrong with the carrier, number or dates, or null. */
+export function trackingProblem(input: { carrier: Carrier; trackingNumber: string; shippedOn: string; arrivingBy?: string }): string | null {
+  if (!isCarrier(input.carrier)) return 'Choose a carrier.'
+  const { trackingNumber, arrivingBy } = cleanTracking(input)
+  if (!trackingNumber && !usesArrivalDate(input.carrier)) return 'Add the tracking number.'
+  if (trackingNumber.length > 60) return 'That tracking number is too long.'
+  if (!isDateOnly(input.shippedOn)) return 'Choose the date it shipped.'
+  if (arrivingBy && !isDateOnly(arrivingBy)) return 'Choose the date it should arrive.'
+  if (arrivingBy && arrivingBy < input.shippedOn) return 'The arrival date is before the date it shipped.'
+  return null
 }
 
 /** The carrier's tracking page, or null when we don't know the carrier. */
@@ -113,6 +139,8 @@ export type Shipment = {
   /** '' when the carrier gave none (Amazon only) */
   tracking_number: string
   shipped_on: string
+  /** When it should arrive (Amazon only) */
+  arriving_by?: string | null
   received_at: string | null
   received_by: string | null
   notes: string | null
@@ -129,6 +157,8 @@ export type ShipInput = {
   trackingNumber: string
   /** YYYY-MM-DD */
   shippedOn: string
+  /** YYYY-MM-DD or blank; Amazon only */
+  arrivingBy?: string
   notes: string
 }
 
@@ -141,11 +171,7 @@ export function isDateOnly(v: unknown): v is string {
 export function validateShipInput(input: ShipInput): string | null {
   if (input.loanDeviceIds.length + input.heldDeviceIds.length === 0) return 'Choose at least one device.'
   if (new Set([...input.loanDeviceIds, ...input.heldDeviceIds]).size !== input.loanDeviceIds.length + input.heldDeviceIds.length) return 'A device is listed twice.'
-  if (!isCarrier(input.carrier)) return 'Choose a carrier.'
-  if (!normalizeTracking(input.trackingNumber) && !trackingOptional(input.carrier)) return 'Add the tracking number.'
-  if (normalizeTracking(input.trackingNumber).length > 60) return 'That tracking number is too long.'
-  if (!isDateOnly(input.shippedOn)) return 'Choose the date it shipped.'
-  return null
+  return trackingProblem(input)
 }
 
 /** "laptop", "laptop and hotspot", "laptop, hotspot and wifi booster" */
@@ -162,6 +188,7 @@ export function shippedMessage(
   carrier: Carrier,
   trackingNumber: string,
   equipmentUrl: string,
+  arrivingBy = '',
 ): { bell: string; text: string; subject: string } {
   const what = kindList(kinds)
   const verb = new Set(kinds).size > 1 ? 'are' : 'is'
@@ -169,11 +196,11 @@ export function shippedMessage(
   const number = normalizeTracking(trackingNumber)
   const tracking = number
     ? `${CARRIER_LABELS[carrier]} tracking number: ${number}${link ? `\n${link}` : ''}`
-    : `It's coming from ${CARRIER_LABELS[carrier]}, so there's no tracking number.`
+    : `It's coming from ${CARRIER_LABELS[carrier]}${arrivingBy ? ` and should arrive by ${formatDateOnly(arrivingBy)}` : ''}.`
   return {
     bell: number
       ? `Your ${what} shipped! ${CARRIER_LABELS[carrier]} tracking: ${number}`
-      : `Your ${what} ${verb} on the way from ${CARRIER_LABELS[carrier]}!`,
+      : `Your ${what} ${verb} on the way from ${CARRIER_LABELS[carrier]}!${arrivingBy ? ` Arriving by ${formatDateOnly(arrivingBy)}.` : ''}`,
     subject: `Your AnnieCannons ${what} ${verb} on the way`,
     text: [
       `Hi${name ? ` ${name.split(' ')[0]}` : ''}! Your AnnieCannons ${what} ${verb} on the way.`,
@@ -344,13 +371,18 @@ export function equipmentStatus(input: {
 
 // ── Columns (shared by the loaders) ──────────────────────────────────────────
 
-export const SHIPMENT_COLUMNS = 'id, student_id, device_ids, carrier, tracking_number, shipped_on, received_at, received_by, notes, created_at'
+export const SHIPMENT_COLUMNS = 'id, student_id, device_ids, carrier, tracking_number, shipped_on, arriving_by, received_at, received_by, notes, created_at'
 export const PLAN_COLUMNS = 'id, student_id, provider, account_number, monthly_cost, starts_on, ends_on, notes, created_at'
 
 /** Days after shipping before a box nobody has confirmed shows on Needs attention. */
 export const SHIPMENT_CHECK_DAYS = 7
 /** How far ahead Needs attention lists Comcast NOW billing days. */
 export const INTERNET_SOON_DAYS = 3
+
+/** A box nobody has confirmed is only late once its expected arrival date, if it has one, has passed. */
+export function arrivalOverdue(s: { arriving_by?: string | null }, today: string): boolean {
+  return !s.arriving_by || s.arriving_by < today
+}
 
 /** Where a student's equipment is, for their congratulations card. */
 export type ShippingStage = 'nothing' | 'to_ship' | 'on_the_way' | 'arrived'

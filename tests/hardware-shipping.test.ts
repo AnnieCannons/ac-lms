@@ -9,6 +9,8 @@ import {
   latestShipmentFor,
   monthlyDate,
   nextRenewal,
+  arrivalOverdue,
+  cleanTracking,
   mergeShippedLoans,
   normalizeTracking,
   ordinalDay,
@@ -58,6 +60,16 @@ describe('validateShipInput', () => {
     expect(validateShipInput({ ...base, trackingNumber: '  ' })).toMatch(/tracking number/)
     expect(validateShipInput({ ...base, shippedOn: '12/12/2026' })).toMatch(/date/)
   })
+  it('checks Amazon’s arrival date', () => {
+    const amazon = { ...base, carrier: 'amazon' as const, trackingNumber: '' }
+    expect(validateShipInput({ ...amazon, arrivingBy: '2026-12-15' })).toBeNull()
+    expect(validateShipInput({ ...amazon, arrivingBy: '2026-12-11' })).toMatch(/before the date it shipped/)
+    expect(cleanTracking({ carrier: 'amazon', trackingNumber: '113-1', arrivingBy: '2026-12-15' })).toEqual({ trackingNumber: '', arrivingBy: '2026-12-15' })
+    expect(cleanTracking({ carrier: 'usps', trackingNumber: '9 4', arrivingBy: '2026-12-15' })).toEqual({ trackingNumber: '94', arrivingBy: '' })
+    expect(arrivalOverdue({ arriving_by: '2026-12-15' }, '2026-12-15')).toBe(false)
+    expect(arrivalOverdue({ arriving_by: '2026-12-15' }, '2026-12-16')).toBe(true)
+    expect(arrivalOverdue({ arriving_by: null }, '2026-12-16')).toBe(true)
+  })
   it('lets Amazon, and only Amazon, go without a tracking number', () => {
     expect(validateShipInput({ ...base, carrier: 'amazon', trackingNumber: '' })).toBeNull()
     expect(validateShipInput({ ...base, carrier: 'other', trackingNumber: '' })).toMatch(/tracking number/)
@@ -79,8 +91,10 @@ describe('shippedMessage', () => {
   it('says it is coming from Amazon when there is no number', () => {
     const m = shippedMessage('Jo', ['booster'], 'amazon', '', 'u')
     expect(m.bell).toBe('Your wifi booster is on the way from Amazon!')
-    expect(m.text).toContain("It's coming from Amazon, so there's no tracking number.")
-    expect(shippedMessage('Jo', ['booster'], 'amazon', 'TBA1', 'u').text).toContain('Amazon tracking number: TBA1')
+    expect(m.text).toContain("It's coming from Amazon.")
+    const dated = shippedMessage('Jo', ['booster'], 'amazon', '', 'u', '2027-01-03')
+    expect(dated.bell).toBe('Your wifi booster is on the way from Amazon! Arriving by Jan 3, 2027.')
+    expect(dated.text).toContain("It's coming from Amazon and should arrive by Jan 3, 2027.")
   })
   it('handles one item and no name', () => {
     const m = shippedMessage(null, ['laptop'], 'other', 'ABC', 'u')

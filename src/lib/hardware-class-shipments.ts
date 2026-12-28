@@ -2,7 +2,7 @@
 // box by box (no database access). See _plans/hardware-class-shipments.md.
 
 import { KIND_LABELS, serialKey, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
-import { kindList, shipmentLabel, trackingUrl, type Carrier, type StudentNeeds, type WifiChoice } from '@/lib/hardware-shipping'
+import { kindList, shipmentLabel, trackingUrl, type ShipmentTracking, type StudentNeeds, type WifiChoice } from '@/lib/hardware-shipping'
 
 export const DEFAULT_HOTSPOT_VENDOR = 'Mission Telecom'
 
@@ -235,7 +235,7 @@ export const TRACKING_LIST_COLUMNS = ['Name', 'Email address', 'Laptop tracking'
 export function trackingList(rows: {
   name: string
   email: string
-  boxes: { kinds: DeviceKind[]; shipment: { carrier: Carrier; tracking_number: string } | null }[]
+  boxes: { kinds: DeviceKind[]; shipment: ShipmentTracking | null }[]
 }[]): string[][] {
   return rows.map(({ name, email, boxes }) => {
     const tracking = (kind: DeviceKind) => {
@@ -269,7 +269,7 @@ export const TRACKING_EMAIL_SUBJECT = 'Your AnnieCannons equipment is on the way
  */
 export function trackingEmail(name: string | null, boxes: {
   kinds: DeviceKind[]
-  shipment: { carrier: Carrier; tracking_number: string } | null
+  shipment: ShipmentTracking | null
 }[]): string | null {
   const entries = boxes.flatMap(({ kinds, shipment }) => {
     if (!shipment) return []

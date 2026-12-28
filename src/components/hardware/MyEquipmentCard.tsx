@@ -53,7 +53,7 @@ export default function MyEquipmentCard({
                 Shipped {formatDateOnly(s.shipped_on)}.
               </p>
               <p className="text-dark-text">
-                {s.tracking_number ? `${CARRIER_LABELS[s.carrier]} tracking: ` : `Coming from ${CARRIER_LABELS[s.carrier]}, so there's no tracking number.`}
+                {s.tracking_number ? `${CARRIER_LABELS[s.carrier]} tracking: ` : `Coming from ${CARRIER_LABELS[s.carrier]}${s.arriving_by ? `, arriving by ${formatDateOnly(s.arriving_by)}` : ''}.`}
                 {url
                   ? <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono font-semibold text-teal-primary hover:underline">{s.tracking_number}<span className="sr-only"> (opens in a new tab)</span></a>
                   : <span className="font-mono font-semibold">{s.tracking_number}</span>}

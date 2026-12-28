@@ -66,7 +66,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ id: s
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-muted-text mt-3">Typed a tracking number wrong? Open the student and click Fix tracking.</p>
+            <p className="text-xs text-muted-text mt-3">Typed a tracking number wrong? Open the student and click Edit shipment.</p>
           </Card>
         )}
       </div>

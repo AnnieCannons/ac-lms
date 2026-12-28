@@ -144,8 +144,8 @@ describe('shipToStudent', () => {
   it('ships from Amazon without one', async () => {
     as('staff')
     const writes = db(normal)
-    expect(await shipToStudent({ ...ship, carrier: 'amazon', trackingNumber: ' ' })).toMatchObject({ ok: true })
-    expect(writes.find(w => w.table === 'hardware_shipments')?.row).toMatchObject({ carrier: 'amazon', tracking_number: '' })
+    expect(await shipToStudent({ ...ship, carrier: 'amazon', trackingNumber: '113-1', arrivingBy: '2026-12-15' })).toMatchObject({ ok: true })
+    expect(writes.find(w => w.table === 'hardware_shipments')?.row).toMatchObject({ carrier: 'amazon', tracking_number: '', arriving_by: '2026-12-15' })
   })
 })
 
