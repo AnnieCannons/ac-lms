@@ -16,4 +16,5 @@ A walkthrough for sending a whole class their laptops and wifi devices. Built 20
 - Reserved = picked on a row whose box hasn't shipped. The device stays `in_stock`; loan, ship and replacement actions refuse it for anyone else.
 - The wifi choice is read-only here. It comes from `hardware_student_needs` (or a waitlisted hotspot/booster) and is changed on the student's equipment page or the onboarding page. If it changes after staff went through the student, the row is flagged.
 - Shipping uses `shipToStudent`. Retrying a box links the one already recorded instead of sending twice.
+- **Amazon** is a carrier whose tracking number is optional (`trackingOptional`, saved as `''`); show a shipment with `shipmentLabel`, which says "Shipped by Amazon" when there's no number. Migration `20261228010000_hardware_amazon_carrier.sql`.
 - **Tracking numbers** (`/instructor/hardware/tracking-numbers?shipment=`, in the Hardware sidebar, newest shipment first): Name, Email address, Laptop, Hotspot and Booster tracking for every student, to copy (tab-separated) or download (CSV). The carrier is in each cell so spreadsheets don't round long all-digit numbers.

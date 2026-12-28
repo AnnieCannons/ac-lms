@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { shipClassBox } from '@/lib/hardware-class-shipment-actions'
-import { CARRIERS, CARRIER_LABELS, type Carrier } from '@/lib/hardware-shipping'
+import { CARRIERS, CARRIER_LABELS, trackingOptional, type Carrier } from '@/lib/hardware-shipping'
 import { repeatedTracking, type BoxKey } from '@/lib/hardware-class-shipments'
 import Card from './Card'
 import { inputCls, labelCls } from './DeviceForm'
@@ -17,8 +17,10 @@ export type TrackingBox = {
   needsDevice: 'hotspot' | 'booster' | null
 }
 
-type Entry = { tracking: string; carrier: Carrier | null; imei: string; phone: string; model: string }
-const blank: Entry = { tracking: '', carrier: null, imei: '', phone: '', model: '' }
+/** noNumber: shipped by a carrier that gave no tracking number (Amazon). Ticked per box, so choosing
+ *  Amazon for every box can't mark them all shipped by itself. */
+type Entry = { tracking: string; noNumber: boolean; carrier: Carrier | null; imei: string; phone: string; model: string }
+const blank: Entry = { tracking: '', noNumber: false, carrier: null, imei: '', phone: '', model: '' }
 const keyOf = (b: TrackingBox) => `${b.lineId}:${b.boxKey}`
 
 /** Type every tracking number on one screen, then mark all the filled-in boxes shipped. */
@@ -35,7 +37,8 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
   const entry = (b: TrackingBox) => entries[keyOf(b)] ?? blank
   const set = (b: TrackingBox, change: Partial<Entry>) => setEntries(prev => ({ ...prev, [keyOf(b)]: { ...(prev[keyOf(b)] ?? blank), ...change } }))
   const all = [...ours, ...vendor]
-  const filled = all.filter(b => entry(b).tracking.trim())
+  const carrierOf = (b: TrackingBox) => entry(b).carrier ?? carrier
+  const filled = all.filter(b => entry(b).tracking.trim() || (entry(b).noNumber && trackingOptional(carrierOf(b))))
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -52,7 +55,7 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
       const it = entry(b)
       try {
         const res = await shipClassBox(b.lineId, b.boxKey, {
-          carrier: it.carrier ?? carrier,
+          carrier: carrierOf(b),
           trackingNumber: it.tracking,
           shippedOn,
           vendorDevice: b.needsDevice ? { imei: it.imei, phoneNumber: it.phone, makeModel: it.model } : undefined,
@@ -82,7 +85,7 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
           </div>
           <label className="text-xs font-semibold text-muted-text">
             Carrier
-            <select className={`${inputCls} mt-1`} value={it.carrier ?? carrier} onChange={e => set(b, { carrier: e.target.value as Carrier })}>
+            <select className={`${inputCls} mt-1`} value={carrierOf(b)} onChange={e => set(b, { carrier: e.target.value as Carrier })}>
               {CARRIERS.map(c => <option key={c} value={c}>{CARRIER_LABELS[c]}</option>)}
             </select>
           </label>
@@ -91,6 +94,12 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
             <input className={`${inputCls} mt-1 font-mono`} value={it.tracking} onChange={e => set(b, { tracking: e.target.value })} autoComplete="off" />
           </label>
         </div>
+        {trackingOptional(carrierOf(b)) && !it.tracking.trim() && (
+          <label className="flex items-center gap-2 text-sm text-dark-text mt-3">
+            <input type="checkbox" checked={it.noNumber} onChange={e => set(b, { noNumber: e.target.checked })} />
+            Shipped, no tracking number<span className="sr-only"> for {b.name}</span>
+          </label>
+        )}
         {b.needsDevice && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
             {b.needsDevice === 'hotspot' && (
@@ -128,7 +137,7 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
       {ours.length > 0 && <Card title={`Our boxes · ${ours.length}`}><ul className="flex flex-col divide-y divide-border">{ours.map(row)}</ul></Card>}
       {vendor.length > 0 && (
         <Card title={`Waiting on vendor · ${vendor.length}`}>
-          <p className="text-xs text-muted-text mb-4">Leave these blank until the vendor sends the details. No tracking number? Choose Other and use the order number.</p>
+          <p className="text-xs text-muted-text mb-4">Leave these blank until the vendor sends the details. Coming from Amazon with no tracking number? Choose Amazon, then tick Shipped, no tracking number.</p>
           <ul className="flex flex-col divide-y divide-border">{vendor.map(row)}</ul>
         </Card>
       )}
@@ -138,7 +147,7 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
           <button type="submit" disabled={!!progress || filled.length === 0} className="bg-teal-primary text-white text-sm font-semibold px-5 py-2 rounded-full hover:opacity-90 disabled:opacity-60">
             {progress ?? (filled.length === 0 ? 'Mark shipped' : `Mark ${filled.length} ${filled.length === 1 ? 'box' : 'boxes'} shipped`)}
           </button>
-          <p className="text-xs text-muted-text mt-2">Each student gets a bell, a Slack DM and an email with their tracking number. Boxes left blank aren&apos;t touched.</p>
+          <p className="text-xs text-muted-text mt-2">Each student gets a bell, a Slack DM and an email with their tracking number, if there is one. Boxes left blank aren&apos;t touched.</p>
         </div>
       )}
     </form>

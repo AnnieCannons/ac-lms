@@ -9,7 +9,6 @@ import { notifyByEmail } from '@/lib/slack'
 import { DEVICE_COLUMNS, reservedForSomeoneElse } from '@/lib/hardware-server'
 import { blankToNull, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
 import {
-  CARRIER_LABELS,
   LAPTOP_NEED_LABELS,
   SHIPPED_NOTIFICATION_TYPE,
   WIFI_LABELS,
@@ -19,6 +18,9 @@ import {
   isLaptopNeed,
   isWifiChoice,
   normalizeTracking,
+  shipmentLabel,
+  SHIPPED_LOAN_NOTE,
+  trackingOptional,
   parseCost,
   shippedMessage,
   validateInternetPlanInput,
@@ -175,7 +177,7 @@ export async function shipToStudent(input: ShipInput): Promise<Result<{ shipment
       const missing = clean.loanDeviceIds.filter(id => !got.has(id)).map(id => devices.get(id)?.asset_tag ?? 'A device')
       return { ok: false, error: error ? error.message : `${missing.join(', ')} ${missing.length === 1 ? 'was' : 'were'} just taken by someone else. Nothing was shipped.` }
     }
-    await admin.from('hardware_events').insert(clean.loanDeviceIds.map(id => ({ device_id: id, student_id: student.id, type: 'loaned', notes: 'Shipped', actor_id: actor.userId })))
+    await admin.from('hardware_events').insert(clean.loanDeviceIds.map(id => ({ device_id: id, student_id: student.id, type: 'loaned', notes: SHIPPED_LOAN_NOTE, actor_id: actor.userId })))
     for (const id of clean.loanDeviceIds) {
       await admin.from('hardware_waitlist')
         .update({ fulfilled_at: now(), fulfilled_device_id: id })
@@ -198,7 +200,7 @@ export async function shipToStudent(input: ShipInput): Promise<Result<{ shipment
     return { ok: false, error: `The devices were loaned, but the shipment couldn't be saved (${shipError?.message ?? 'unknown error'}). Ship again with them ticked.` }
   }
 
-  const label = `${CARRIER_LABELS[clean.carrier]} ${clean.trackingNumber}`
+  const label = shipmentLabel({ carrier: clean.carrier, tracking_number: clean.trackingNumber })
   await admin.from('hardware_events').insert(ids.map(id => ({ device_id: id, student_id: student.id, type: 'shipped', notes: label, actor_id: actor.userId })))
 
   const kinds = ids.map(id => devices.get(id)?.kind).filter((k): k is DeviceKind => !!k)
@@ -225,7 +227,7 @@ export async function updateShipment(shipmentId: string, change: { carrier: Carr
   if (!staff) return { ok: false, error: 'Not authorized.' }
   if (!isCarrier(change.carrier)) return { ok: false, error: 'Choose a carrier.' }
   const tracking = normalizeTracking(change.trackingNumber ?? '')
-  if (!tracking) return { ok: false, error: 'Add the tracking number.' }
+  if (!tracking && !trackingOptional(change.carrier)) return { ok: false, error: 'Add the tracking number.' }
   if (!isDateOnly(change.shippedOn)) return { ok: false, error: 'Choose the date it shipped.' }
   const admin = createServiceSupabaseClient()
   const { data, error } = await admin.from('hardware_shipments')

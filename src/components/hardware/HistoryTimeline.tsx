@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { EVENT_LABELS, formatPacific, type HardwareDevice, type HardwareEvent } from '@/lib/hardware'
+import { mergeShippedLoans } from '@/lib/hardware-shipping'
 import type { Person } from '@/lib/hardware-server'
 
 /** Newest-first history. On a student page, `devices` names the device each entry is about. */
@@ -15,7 +16,7 @@ export default function HistoryTimeline({
   if (events.length === 0) return <p className="text-sm text-muted-text">Nothing yet.</p>
   return (
     <ol className="flex flex-col divide-y divide-border">
-      {events.map(e => {
+      {mergeShippedLoans(events).map(e => {
         const actor = e.actor_id ? people.get(e.actor_id) : null
         const student = !devices && e.student_id ? people.get(e.student_id) : null
         const device = devices && e.device_id ? devices.get(e.device_id) : null

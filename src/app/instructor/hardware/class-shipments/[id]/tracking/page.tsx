@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { getHardwareViewer } from '@/lib/hardware-access'
 import { loadClassShipment } from '@/lib/hardware-class-shipments-server'
-import { CARRIER_LABELS, kindList } from '@/lib/hardware-shipping'
+import { kindList, shipmentLabel } from '@/lib/hardware-shipping'
 import { formatDateOnly } from '@/lib/hardware'
 import { pacificToday } from '@/lib/hardware-reminders'
 import HardwareShell from '@/components/hardware/HardwareShell'
@@ -62,7 +62,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ id: s
                 <li key={`${row.line.id}-${box.key}`} className="flex flex-wrap gap-x-3">
                   <Link href={`/instructor/hardware/students/${row.student.id}`} className="font-semibold text-dark-text hover:text-teal-primary">{name}</Link>
                   <span className="text-muted-text">{box.deviceIds.map(d => devices.get(d)?.asset_tag ?? '').filter(Boolean).join(' + ')}</span>
-                  {box.shipment && <span className="text-muted-text">{CARRIER_LABELS[box.shipment.carrier]} <span className="font-mono">{box.shipment.tracking_number}</span> · {formatDateOnly(box.shipment.shipped_on)}{box.shipment.received_at ? ' · arrived' : ''}</span>}
+                  {box.shipment && <span className="text-muted-text"><span className="font-mono">{shipmentLabel(box.shipment)}</span> · {formatDateOnly(box.shipment.shipped_on)}{box.shipment.received_at ? ' · arrived' : ''}</span>}
                 </li>
               ))}
             </ul>

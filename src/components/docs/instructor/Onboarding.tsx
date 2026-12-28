@@ -95,7 +95,7 @@ export default function Onboarding() {
           <DocStep number={1}>Buy and print the label on Pirate Ship, and box everything up.</DocStep>
           <DocStep number={2}>
             Click <strong>Ship…</strong> next to the student. Pick the laptop (and hotspot or booster) going in the box, the
-            carrier and the tracking number.
+            carrier and the tracking number (optional for Amazon).
           </DocStep>
           <DocStep number={3}>
             Click <strong>Mark shipped</strong>. The devices are loaned to the student, and they get a bell, a Slack DM and an

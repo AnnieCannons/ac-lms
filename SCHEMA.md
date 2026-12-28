@@ -974,7 +974,7 @@ What a student needs (New Student Onboarding), set by staff. PK `student_id` (FK
 | `updated_at` | timestamptz | |
 
 ### hardware_shipments
-One box sent to a student (the Ship step): `student_id`, `device_ids` (uuid[], GIN-indexed), `carrier` (`usps`/`ups`/`fedex`/`other`), `tracking_number` (spaces removed), `shipped_on` (date), `received_at` / `received_by` (the student's **I got it**, or staff Mark arrived), `notes`, `created_by`. Still no addresses.
+One box sent to a student (the Ship step): `student_id`, `device_ids` (uuid[], GIN-indexed), `carrier` (`usps`/`ups`/`fedex`/`amazon`/`other`), `tracking_number` (spaces removed; may be `''` for Amazon only), `shipped_on` (date), `received_at` / `received_by` (the student's **I got it**, or staff Mark arrived), `notes`, `created_by`. Still no addresses.
 
 ### hardware_class_shipments
 One group shipment ("Start a class shipment"): `name`, `course_id` (the Enrollment Readiness course, nullable), `created_by`. Whether it's done is worked out from its rows, not stored.

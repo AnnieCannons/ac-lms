@@ -4,14 +4,14 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { shipToStudent } from '@/lib/hardware-shipping-actions'
 import { DEVICE_KINDS, KIND_LABELS, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
-import { CARRIERS, CARRIER_LABELS, deviceKindsNeeded, type Carrier, type StudentNeeds } from '@/lib/hardware-shipping'
+import { CARRIERS, CARRIER_LABELS, deviceKindsNeeded, trackingOptional, type Carrier, type StudentNeeds } from '@/lib/hardware-shipping'
 import { inputCls, labelCls } from './DeviceForm'
 
 const deviceLabel = (d: HardwareDevice) => [d.asset_tag, d.make_model, d.model_year].filter(Boolean).join(' · ')
 
 /**
  * Ship a box to a student: choose the in-stock device(s) going in it (and/or ones already
- * loaned to them), the carrier and the Pirate Ship tracking number. Loans what needs
+ * loaned to them), the carrier and the tracking number (optional for Amazon). Loans what needs
  * loaning and tells the student.
  */
 export default function ShipForm({
@@ -127,8 +127,8 @@ export default function ShipForm({
           </select>
         </label>
         <label className={`${labelCls} sm:col-span-2`}>
-          Tracking number
-          <input className={`${inputCls} mt-1 font-mono`} value={tracking} onChange={e => setTracking(e.target.value)} placeholder="From Pirate Ship" required />
+          Tracking number{trackingOptional(carrier) && ' (optional)'}
+          <input className={`${inputCls} mt-1 font-mono`} value={tracking} onChange={e => setTracking(e.target.value)} placeholder={trackingOptional(carrier) ? 'Leave blank if you don’t have one' : 'From Pirate Ship'} required={!trackingOptional(carrier)} />
         </label>
         <label className={labelCls}>
           Shipped on
@@ -140,10 +140,10 @@ export default function ShipForm({
         </label>
       </div>
 
-      <p className="text-xs text-muted-text">The student gets a bell, a Slack DM and an email with the tracking number.</p>
+      <p className="text-xs text-muted-text">The student gets a bell, a Slack DM and an email{tracking.trim() || !trackingOptional(carrier) ? ' with the tracking number' : ` saying it’s coming from ${CARRIER_LABELS[carrier]}`}.</p>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={busy || (chosen.length === 0 && held.size === 0) || !tracking.trim()} className="bg-teal-primary text-white text-sm font-semibold px-4 py-2 rounded-full hover:opacity-90 disabled:opacity-60">
+        <button type="submit" disabled={busy || (chosen.length === 0 && held.size === 0) || (!tracking.trim() && !trackingOptional(carrier))} className="bg-teal-primary text-white text-sm font-semibold px-4 py-2 rounded-full hover:opacity-90 disabled:opacity-60">
           {busy ? 'Saving…' : 'Mark shipped'}
         </button>
         <button type="button" onClick={onCancel} className="text-sm font-semibold px-4 py-2 rounded-full border border-border text-dark-text hover:bg-border/20">

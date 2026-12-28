@@ -111,6 +111,11 @@ describe('tracking list', () => {
     expect(trackingEmail(null, [{ kinds: ['booster'], shipment: { carrier: 'other', tracking_number: 'A1' } }])).toBe('Hi,\n\nHere are your device tracking numbers:\n\nWifi booster: Other A1')
     expect(trackingEmail('Cam', [{ kinds: ['laptop'], shipment: null }])).toBeNull()
   })
+  it('says Shipped by Amazon when there is no number', () => {
+    const boxes = [{ kinds: ['booster' as const], shipment: { carrier: 'amazon' as const, tracking_number: '' } }]
+    expect(trackingList([{ name: 'Ana', email: 'a', boxes }])[0][4]).toBe('Shipped by Amazon')
+    expect(trackingEmail('Ana', boxes)).toBe('Hi Ana,\n\nYour equipment is on the way:\n\nWifi booster: Shipped by Amazon')
+  })
   it('pastes and downloads safely', () => {
     expect(toTsv([['A\tb', 'x'], ['=HYPERLINK(1)', '']])).toBe("A b\tx\n'=HYPERLINK(1)\t")
     expect(toCsv([['Lee, "Jo"', '']])).toBe('"Lee, ""Jo""",""')

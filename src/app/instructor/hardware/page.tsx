@@ -3,7 +3,7 @@ import { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { getHardwareViewer } from '@/lib/hardware-access'
 import { loadCurrentCourses, loadDevices, loadHolders, loadHotspotPlans, loadOpenReturns, loadPeople, loadReadyToTransfer, loadShippingAttention, loadWaitlist, searchStudents } from '@/lib/hardware-server'
 import { loadNeeds, loadCohortStudents, needsFor } from '@/lib/onboarding-server'
-import { CARRIER_LABELS, INTERNET_SOON_DAYS, SHIPMENT_CHECK_DAYS, trackingUrl } from '@/lib/hardware-shipping'
+import { INTERNET_SOON_DAYS, SHIPMENT_CHECK_DAYS, shipmentLabel, trackingUrl } from '@/lib/hardware-shipping'
 import { daysBetween, pacificToday, RENEWAL_ALERT_DAYS, renewalState } from '@/lib/hardware-reminders'
 import { loadVendorWaits } from '@/lib/hardware-class-shipments-server'
 import { loadOpenTickets } from '@/lib/hardware-tickets-server'
@@ -287,7 +287,7 @@ export default async function HardwarePage({
         rows: shipping.unconfirmed.map(({ shipment, student, tags }) => {
           const url = trackingUrl(shipment.carrier, shipment.tracking_number)
           const days = daysBetween(shipment.shipped_on, today)
-          const label = `${CARRIER_LABELS[shipment.carrier]} ${shipment.tracking_number}`
+          const label = shipmentLabel(shipment)
           return (
             <li key={shipment.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0 text-sm">
               <Link href={`/instructor/hardware/students/${student.id}`} className="min-w-0 sm:w-56 font-semibold text-dark-text hover:text-teal-primary">{student.name ?? student.email}</Link>

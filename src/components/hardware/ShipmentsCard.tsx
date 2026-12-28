@@ -4,13 +4,13 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { markShipmentArrived, updateShipment } from '@/lib/hardware-shipping-actions'
 import { formatDateOnly } from '@/lib/hardware'
-import { CARRIERS, CARRIER_LABELS, trackingUrl, type Carrier, type Shipment } from '@/lib/hardware-shipping'
+import { CARRIERS, CARRIER_LABELS, shipmentLabel, trackingOptional, trackingUrl, type Carrier, type Shipment } from '@/lib/hardware-shipping'
 import { inputCls, labelCls } from './DeviceForm'
 import Card from './Card'
 
 function TrackingLink({ shipment }: { shipment: Pick<Shipment, 'carrier' | 'tracking_number'> }) {
   const url = trackingUrl(shipment.carrier, shipment.tracking_number)
-  const text = `${CARRIER_LABELS[shipment.carrier]} ${shipment.tracking_number}`
+  const text = shipmentLabel(shipment)
   return url
     ? <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-teal-primary hover:underline">{text}<span className="sr-only"> (opens in a new tab)</span></a>
     : <span className="font-mono">{text}</span>
@@ -43,8 +43,8 @@ function EditShipment({ shipment, onDone }: { shipment: Shipment; onDone: () => 
           {CARRIERS.map(c => <option key={c} value={c}>{CARRIER_LABELS[c]}</option>)}
         </select>
       </label>
-      <label className={`${labelCls} sm:col-span-2`}>Tracking number
-        <input className={`${inputCls} mt-1 font-mono`} value={tracking} onChange={e => setTracking(e.target.value)} required />
+      <label className={`${labelCls} sm:col-span-2`}>Tracking number{trackingOptional(carrier) && ' (optional)'}
+        <input className={`${inputCls} mt-1 font-mono`} value={tracking} onChange={e => setTracking(e.target.value)} required={!trackingOptional(carrier)} />
       </label>
       <label className={labelCls}>Shipped on
         <input type="date" className={`${inputCls} mt-1`} value={shippedOn} onChange={e => setShippedOn(e.target.value)} required />
