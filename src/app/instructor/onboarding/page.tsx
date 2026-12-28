@@ -8,7 +8,7 @@ import NeedsControls from '@/components/hardware/NeedsControls'
 import ShipButton from '@/components/hardware/ShipButton'
 import { getOnboardingViewer } from '@/lib/onboarding-access'
 import { loadCohortEquipment, loadCohorts, loadNextCourseOptions, loadOnboardingCohort, needsFor, type OnboardingRow } from '@/lib/onboarding-server'
-import { loadDevices } from '@/lib/hardware-server'
+import { loadDevices, loadReservations } from '@/lib/hardware-server'
 import { ONBOARDING_STAGE_LABELS, lastTasks, onboardingStage, pacificShortDate, pickDefaultCohort, sortCohorts, type OnboardingStage } from '@/lib/onboarding'
 import { pacificToday } from '@/lib/hardware-reminders'
 import { formatDateOnly } from '@/lib/hardware'
@@ -55,10 +55,11 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   }
 
   const { rows, invites, assignments } = await loadOnboardingCohort(admin, course, today)
-  const [equipment, inStockAll, nextOptions] = await Promise.all([
+  const [equipment, inStockAll, nextOptions, reservations] = await Promise.all([
     loadCohortEquipment(admin, rows.map(r => r.student.id)),
     loadDevices(admin, { status: 'in_stock' }),
     loadNextCourseOptions(admin, today, course.onboarding_next_course_id),
+    loadReservations(admin),
   ])
   const inStock = inStockAll.filter(d => !d.current_holder_id)
   const equipmentOf = (id: string, finished: boolean): EquipmentState[] => equipmentStatus({
@@ -236,7 +237,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
                           studentId={r.student.id}
                           studentName={name}
                           needs={needsFor(equipment.needs, r.student.id)}
-                          inStock={inStock}
+                          inStock={inStock.filter(d => (reservations.get(d.id)?.studentId ?? r.student.id) === r.student.id)}
                           unshipped={unshipped}
                           heldKinds={held.filter(d => d.status !== 'awaiting_return').map(d => d.kind)}
                           today={today}

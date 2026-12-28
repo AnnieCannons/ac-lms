@@ -1,0 +1,146 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { shipClassBox } from '@/lib/hardware-class-shipment-actions'
+import { CARRIERS, CARRIER_LABELS, type Carrier } from '@/lib/hardware-shipping'
+import { repeatedTracking, type BoxKey } from '@/lib/hardware-class-shipments'
+import Card from './Card'
+import { inputCls, labelCls } from './DeviceForm'
+
+export type TrackingBox = {
+  lineId: string
+  boxKey: BoxKey
+  name: string
+  contents: string
+  /** A vendor's device that isn't in the tracker yet */
+  needsDevice: 'hotspot' | 'booster' | null
+}
+
+type Entry = { tracking: string; carrier: Carrier | null; imei: string; phone: string; model: string }
+const blank: Entry = { tracking: '', carrier: null, imei: '', phone: '', model: '' }
+const keyOf = (b: TrackingBox) => `${b.lineId}:${b.boxKey}`
+
+/** Type every tracking number on one screen, then mark all the filled-in boxes shipped. */
+export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBox[]; vendor: TrackingBox[]; today: string }) {
+  const router = useRouter()
+  const [entries, setEntries] = useState<Record<string, Entry>>({})
+  const [carrier, setCarrier] = useState<Carrier>('usps')
+  const [shippedOn, setShippedOn] = useState(today)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+
+  const entry = (b: TrackingBox) => entries[keyOf(b)] ?? blank
+  const set = (b: TrackingBox, change: Partial<Entry>) => setEntries(prev => ({ ...prev, [keyOf(b)]: { ...(prev[keyOf(b)] ?? blank), ...change } }))
+  const all = [...ours, ...vendor]
+  const filled = all.filter(b => entry(b).tracking.trim())
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setDone(null)
+    setErrors({})
+    const twice = repeatedTracking(filled.map(b => entry(b).tracking))
+    if (twice.length) { setError(`The same tracking number is on more than one box: ${twice.join(', ')}`); return }
+    const failed: Record<string, string> = {}
+    let sent = 0
+    // One box at a time, so one problem doesn't stop the rest
+    for (const [i, b] of filled.entries()) {
+      setProgress(`Saving ${i + 1} of ${filled.length}…`)
+      const it = entry(b)
+      try {
+        const res = await shipClassBox(b.lineId, b.boxKey, {
+          carrier: it.carrier ?? carrier,
+          trackingNumber: it.tracking,
+          shippedOn,
+          vendorDevice: b.needsDevice ? { imei: it.imei, phoneNumber: it.phone, makeModel: it.model } : undefined,
+        })
+        if (res.ok) sent += 1
+        else failed[keyOf(b)] = res.error
+      } catch {
+        failed[keyOf(b)] = 'Couldn’t reach the server. Try this one again.'
+      }
+    }
+    setProgress(null)
+    setErrors(failed)
+    if (sent) setDone(`${sent} ${sent === 1 ? 'box' : 'boxes'} marked shipped.`)
+    if (Object.keys(failed).length) setError(`${Object.keys(failed).length} couldn’t be saved. See below.`)
+    router.refresh()
+  }
+
+  const row = (b: TrackingBox) => {
+    const it = entry(b)
+    const problem = errors[keyOf(b)]
+    return (
+      <li key={keyOf(b)} className="py-4 first:pt-0 last:pb-0">
+        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1.4fr)] gap-3 items-end">
+          <div className="text-sm self-center">
+            <span className="block font-semibold text-dark-text">{b.name}</span>
+            <span className="text-muted-text">{b.contents}</span>
+          </div>
+          <label className="text-xs font-semibold text-muted-text">
+            Carrier
+            <select className={`${inputCls} mt-1`} value={it.carrier ?? carrier} onChange={e => set(b, { carrier: e.target.value as Carrier })}>
+              {CARRIERS.map(c => <option key={c} value={c}>{CARRIER_LABELS[c]}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-muted-text">
+            Tracking number<span className="sr-only"> for {b.name}</span>
+            <input className={`${inputCls} mt-1 font-mono`} value={it.tracking} onChange={e => set(b, { tracking: e.target.value })} autoComplete="off" />
+          </label>
+        </div>
+        {b.needsDevice && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+            {b.needsDevice === 'hotspot' && (
+              <>
+                <label className="text-xs font-semibold text-muted-text">IMEI<input className={`${inputCls} mt-1 font-mono`} value={it.imei} onChange={e => set(b, { imei: e.target.value })} autoComplete="off" /></label>
+                <label className="text-xs font-semibold text-muted-text">Or phone number<input className={`${inputCls} mt-1`} value={it.phone} onChange={e => set(b, { phone: e.target.value })} autoComplete="off" /></label>
+              </>
+            )}
+            <label className="text-xs font-semibold text-muted-text">Model (optional)<input className={`${inputCls} mt-1`} value={it.model} onChange={e => set(b, { model: e.target.value })} /></label>
+          </div>
+        )}
+        {problem && <p role="alert" className="text-sm text-red-600 mt-2">{problem}</p>}
+      </li>
+    )
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-6">
+      {done && <p role="status" className="text-sm font-semibold text-green-700">{done}</p>}
+      {all.length === 0 && <p className="text-sm text-muted-text">No boxes are waiting for tracking.</p>}
+      {all.length > 0 && (
+        <Card title="For every box">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
+            <label className={labelCls}>Carrier
+              <select className={`${inputCls} mt-1`} value={carrier} onChange={e => setCarrier(e.target.value as Carrier)}>
+                {CARRIERS.map(c => <option key={c} value={c}>{CARRIER_LABELS[c]}</option>)}
+              </select>
+            </label>
+            <label className={labelCls}>Shipped on
+              <input type="date" className={`${inputCls} mt-1`} value={shippedOn} onChange={e => setShippedOn(e.target.value)} required />
+            </label>
+          </div>
+        </Card>
+      )}
+      {ours.length > 0 && <Card title={`Our boxes · ${ours.length}`}><ul className="flex flex-col divide-y divide-border">{ours.map(row)}</ul></Card>}
+      {vendor.length > 0 && (
+        <Card title={`Waiting on vendor · ${vendor.length}`}>
+          <p className="text-xs text-muted-text mb-4">Leave these blank until the vendor sends the details. No tracking number? Choose Other and use the order number.</p>
+          <ul className="flex flex-col divide-y divide-border">{vendor.map(row)}</ul>
+        </Card>
+      )}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {all.length > 0 && (
+        <div>
+          <button type="submit" disabled={!!progress || filled.length === 0} className="bg-teal-primary text-white text-sm font-semibold px-5 py-2 rounded-full hover:opacity-90 disabled:opacity-60">
+            {progress ?? (filled.length === 0 ? 'Mark shipped' : `Mark ${filled.length} ${filled.length === 1 ? 'box' : 'boxes'} shipped`)}
+          </button>
+          <p className="text-xs text-muted-text mt-2">Each student gets a bell, a Slack DM and an email with their tracking number. Boxes left blank aren&apos;t touched.</p>
+        </div>
+      )}
+    </form>
+  )
+}

@@ -976,6 +976,12 @@ What a student needs (New Student Onboarding), set by staff. PK `student_id` (FK
 ### hardware_shipments
 One box sent to a student (the Ship step): `student_id`, `device_ids` (uuid[], GIN-indexed), `carrier` (`usps`/`ups`/`fedex`/`other`), `tracking_number` (spaces removed), `shipped_on` (date), `received_at` / `received_by` (the student's **I got it**, or staff Mark arrived), `notes`, `created_by`. Still no addresses.
 
+### hardware_class_shipments
+One group shipment ("Start a class shipment"): `name`, `course_id` (the Enrollment Readiness course, nullable), `created_by`. Whether it's done is worked out from its rows, not stored.
+
+### hardware_class_shipment_students
+One row per student in a class shipment (unique per shipment + student): `send_laptop`, `laptop_device_id`, `charger_included`, `wifi_kind` (`none`/`hotspot`/`booster`; null = not gone through yet), `wifi_source` (`us`/`vendor`), `wifi_vendor`, `wifi_device_id`, `wifi_separate_box`, `notes`, and `laptop_shipment_id` / `wifi_shipment_id` → `hardware_shipments` (the same box when they travel together). A device on a row whose box hasn't shipped is **reserved** for that student: partial unique indexes stop it being picked twice, and its own status stays `in_stock`.
+
 ### hardware_internet_plans
 Comcast NOW plans AnnieCannons pays for monthly: `student_id`, `provider` (default `Comcast NOW`), `account_number`, `monthly_cost`, `starts_on` (its day of month is the billing day), `ends_on`, `notes`, `created_by`. The daily job posts a receipt reminder in #student-hardware on each monthly billing day.
 

@@ -1,0 +1,17 @@
+# Class shipments
+
+A walkthrough for sending a whole class their laptops and wifi devices. Built 2026-12-28 on `claude/feat/class-shipments`. Migration: `20261228000000_hardware_class_shipments.sql` (apply before using).
+
+## Decisions (from Catie, 2026-12-28)
+- Two parts: assign equipment first (which sets it aside), enter tracking numbers later. Students are told only when their box has a tracking number.
+- A hotspot or booster can come from the vendor. It waits on "Waiting on vendor" (also on Needs attention) until its tracking number, and a hotspot's IMEI or phone number, are in; the device is added to the tracker then.
+- Start from an Enrollment Readiness course with students on the laptop waitlist ticked; anyone else can be added.
+- Laptops are picked by typing or scanning a tag or serial number, in stock only.
+- A wifi device goes in the laptop's box unless "separate box" is ticked.
+- Instructors, staff and admins only. No addresses; they stay in Airtable.
+
+## How it works
+- Rules: `src/lib/hardware-class-shipments.ts`. Loaders: `hardware-class-shipments-server.ts`. Actions: `hardware-class-shipment-actions.ts`.
+- Reserved = picked on a row whose box hasn't shipped. The device stays `in_stock`; loan, ship and replacement actions refuse it for anyone else.
+- The wifi choice saves to `hardware_student_needs`, so other pages agree.
+- Shipping uses `shipToStudent`. Retrying a box links the one already recorded instead of sending twice.

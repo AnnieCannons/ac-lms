@@ -6,7 +6,7 @@ import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/s
 import { getHardwareActor } from '@/lib/hardware-access'
 import { getResend } from '@/lib/resend'
 import { notifyByEmail } from '@/lib/slack'
-import { DEVICE_COLUMNS } from '@/lib/hardware-server'
+import { DEVICE_COLUMNS, reservedForSomeoneElse } from '@/lib/hardware-server'
 import { blankToNull, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
 import {
   CARRIER_LABELS,
@@ -154,6 +154,10 @@ export async function shipToStudent(input: ShipInput): Promise<Result<{ shipment
   }
   for (const id of clean.heldDeviceIds) {
     if (devices.get(id)?.current_holder_id !== student.id) return { ok: false, error: 'One of the devices isn’t with this student.' }
+  }
+  if (clean.loanDeviceIds.length) {
+    const reserved = await reservedForSomeoneElse(admin, clean.loanDeviceIds, student.id)
+    if (reserved) return { ok: false, error: reserved }
   }
 
   // Loan every in-stock device in one conditional update, so two people shipping the same

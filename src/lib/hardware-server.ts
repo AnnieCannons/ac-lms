@@ -330,3 +330,38 @@ export async function loadShippingAttention(admin: Admin, today: string): Promis
     internetSoon: billing.map(b => ({ ...b, student: person(b.plan.student_id) })),
   }
 }
+
+// ── Devices set aside in a class shipment ────────────────────────────────────
+
+export type Reservation = { studentId: string; classShipmentId: string }
+
+/**
+ * Devices picked for a student in a class shipment that haven't shipped yet. They're still
+ * "in stock", so anything that loans or ships a device checks this first.
+ */
+export async function loadReservations(admin: Admin): Promise<Map<string, Reservation>> {
+  const [{ data: laptops }, { data: wifi }] = await Promise.all([
+    admin.from('hardware_class_shipment_students').select('laptop_device_id, student_id, class_shipment_id')
+      .not('laptop_device_id', 'is', null).is('laptop_shipment_id', null),
+    admin.from('hardware_class_shipment_students').select('wifi_device_id, student_id, class_shipment_id')
+      .not('wifi_device_id', 'is', null).is('wifi_shipment_id', null),
+  ])
+  const map = new Map<string, Reservation>()
+  for (const r of (laptops ?? []) as { laptop_device_id: string; student_id: string; class_shipment_id: string }[]) {
+    map.set(r.laptop_device_id, { studentId: r.student_id, classShipmentId: r.class_shipment_id })
+  }
+  for (const r of (wifi ?? []) as { wifi_device_id: string; student_id: string; class_shipment_id: string }[]) {
+    map.set(r.wifi_device_id, { studentId: r.student_id, classShipmentId: r.class_shipment_id })
+  }
+  return map
+}
+
+/** An error message if a device is set aside for a different student, else null. */
+export async function reservedForSomeoneElse(admin: Admin, deviceIds: string[], studentId: string): Promise<string | null> {
+  const reservations = await loadReservations(admin)
+  const taken = deviceIds.find(id => reservations.has(id) && reservations.get(id)!.studentId !== studentId)
+  if (!taken) return null
+  const [device, people] = await Promise.all([loadDevice(admin, taken), loadPeople(admin, [reservations.get(taken)!.studentId])])
+  const person = people.get(reservations.get(taken)!.studentId)
+  return `${device?.asset_tag ?? 'That device'} is set aside for ${person?.name ?? person?.email ?? 'another student'} in a class shipment. Choose another, or change it there first.`
+}

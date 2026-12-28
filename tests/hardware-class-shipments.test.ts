@@ -1,0 +1,88 @@
+import { describe, it, expect } from 'vitest'
+import {
+  boxesFor, boxNotes, lineIsOpen, lineState, matchScan, repeatedTracking, sendsLaptop, startingWifi, stockCheck, wifiChoiceMoved, wifiKindToSend,
+  type ClassShipmentLine, type LineDevice,
+} from '@/lib/hardware-class-shipments'
+
+const line = (over: Partial<ClassShipmentLine> = {}): ClassShipmentLine => ({
+  id: 'l1', class_shipment_id: 'c1', student_id: 'st', send_laptop: true, laptop_device_id: 'lap', charger_included: true,
+  wifi_kind: 'none', wifi_source: 'us', wifi_vendor: null, wifi_device_id: null, wifi_separate_box: false, notes: null,
+  laptop_shipment_id: null, wifi_shipment_id: null, created_at: '2026-12-28T00:00:00Z', ...over,
+})
+const dev = (id: string, kind: LineDevice['kind'], over: Partial<LineDevice> = {}): [string, LineDevice] =>
+  [id, { id, kind, asset_tag: id.toUpperCase(), status: 'in_stock', current_holder_id: null, ...over }]
+const devices = new Map([dev('lap', 'laptop'), dev('hot', 'hotspot')])
+
+describe('boxesFor', () => {
+  it('puts a hotspot of ours in with the laptop by default', () => {
+    expect(boxesFor(line({ wifi_kind: 'hotspot', wifi_device_id: 'hot' }))).toMatchObject([{ key: 'main', kinds: ['laptop', 'hotspot'], deviceIds: ['lap', 'hot'] }])
+  })
+  it('splits it out when it’s separate, from the vendor, or there’s no laptop', () => {
+    const wifi = { wifi_kind: 'hotspot', wifi_device_id: 'hot' } as const
+    expect(boxesFor(line({ ...wifi, wifi_separate_box: true })).map(b => b.key)).toEqual(['main', 'wifi'])
+    expect(boxesFor(line({ wifi_kind: 'hotspot', wifi_source: 'vendor' }))).toMatchObject([{ key: 'main', kinds: ['laptop'] }, { key: 'wifi', vendor: true }])
+    expect(boxesFor(line({ ...wifi, send_laptop: false }))).toMatchObject([{ key: 'wifi', kinds: ['hotspot'] }])
+  })
+  it('gives a hotspot added after the laptop shipped its own box, and keeps a shared box together', () => {
+    const wifi = { wifi_kind: 'hotspot', wifi_device_id: 'hot', laptop_shipment_id: 'b1' } as const
+    expect(boxesFor(line(wifi))).toMatchObject([{ key: 'main', shipmentId: 'b1' }, { key: 'wifi', shipmentId: null }])
+    expect(boxesFor(line({ ...wifi, wifi_shipment_id: 'b1' }))).toMatchObject([{ key: 'main', kinds: ['laptop', 'hotspot'], shipmentId: 'b1' }])
+  })
+})
+
+describe('lineState', () => {
+  const state = (over: Partial<ClassShipmentLine>, d = devices) => lineState(line(over), d).state
+  it('follows a student from to do to shipped', () => {
+    expect(state({ wifi_kind: null })).toBe('to_do')
+    expect(state({ laptop_device_id: null })).toBe('missing')
+    expect(state({})).toBe('ready')
+    expect(state({ laptop_shipment_id: 'b1' })).toBe('shipped')
+    expect(state({ laptop_shipment_id: 'b1', wifi_kind: 'hotspot', wifi_source: 'vendor' })).toBe('waiting_vendor')
+    expect(state({ send_laptop: false })).toBe('nothing')
+  })
+  it('flags a picked device that left stock, but not one already with this student', () => {
+    expect(state({}, new Map([dev('lap', 'laptop', { status: 'needs_repair' })]))).toBe('missing')
+    expect(state({}, new Map([dev('lap', 'laptop', { status: 'on_loan', current_holder_id: 'st' })]))).toBe('ready')
+  })
+  it('is open until every box has shipped', () => {
+    expect(lineIsOpen(line({ laptop_shipment_id: 'b1' }))).toBe(false)
+    expect(lineIsOpen(line({ laptop_shipment_id: 'b1', wifi_kind: 'booster', wifi_source: 'vendor' }))).toBe(true)
+  })
+})
+
+describe('starting choices', () => {
+  it('doesn’t resend what they have', () => {
+    expect(sendsLaptop({ laptop: 'needs', wifi: 'none' }, [])).toBe(true)
+    expect(sendsLaptop({ laptop: 'needs', wifi: 'none' }, ['laptop'])).toBe(false)
+    expect(wifiKindToSend('hotspot', ['hotspot'])).toBe('none')
+    expect(wifiKindToSend('comcast_now', [])).toBe('none')
+  })
+  it('uses the waitlist when no wifi was chosen', () => {
+    expect(startingWifi({ laptop: 'needs', wifi: 'none' }, ['laptop', 'booster'])).toBe('booster')
+    expect(startingWifi({ laptop: 'needs', wifi: 'comcast_now' }, ['booster'])).toBe('comcast_now')
+  })
+  it('notices a wifi choice changed elsewhere', () => {
+    expect(wifiChoiceMoved(line({ wifi_kind: 'hotspot' }), { laptop: 'needs', wifi: 'none' }, [])).toBe(true)
+    expect(wifiChoiceMoved(line(), { laptop: 'needs', wifi: 'hotspot' }, [])).toBe(true)
+    expect(wifiChoiceMoved(line(), { laptop: 'needs', wifi: 'hotspot' }, ['hotspot'])).toBe(false)
+  })
+})
+
+it('counts stock only for what still needs picking from us', () => {
+  expect(stockCheck([
+    { line: line({ laptop_device_id: null, wifi_kind: null }), expectedWifi: 'hotspot' },
+    { line: line({ wifi_kind: 'hotspot', wifi_source: 'vendor' }), expectedWifi: 'hotspot' },
+  ], [{ kind: 'laptop' }, { kind: 'laptop' }])).toEqual([{ kind: 'laptop', needed: 1, available: 2 }, { kind: 'hotspot', needed: 1, available: 0 }])
+})
+
+it('matches a scanned tag or serial, including Apple’s leading S', () => {
+  const list = [{ asset_tag: 'LAP-001', serial_number: 'C02XK1234567', imei: null }]
+  expect(matchScan(' lap-001 ', list)).toBe(list[0])
+  expect(matchScan('SC02XK1234567', list)).toBe(list[0])
+  expect(matchScan('C02', list)).toBeNull()
+})
+
+it('spots a tracking number used twice and writes the box note', () => {
+  expect(repeatedTracking(['1Z 9', '1z9', '', ''])).toEqual(['1Z9'])
+  expect(boxNotes(line({ notes: 'Blue sleeve' }), boxesFor(line())[0])).toBe('Charger included · Blue sleeve')
+})

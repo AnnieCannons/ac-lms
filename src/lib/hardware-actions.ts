@@ -29,7 +29,7 @@ import {
   type HardwareDevice,
   courseIsCurrent,
 } from '@/lib/hardware'
-import { DEVICE_COLUMNS, type Person } from '@/lib/hardware-server'
+import { DEVICE_COLUMNS, reservedForSomeoneElse, type Person } from '@/lib/hardware-server'
 import { validateSubscriptionInput, type SubscriptionInput } from '@/lib/hardware-reminders'
 import { TICKET_STATUSES, TICKET_STATUS_LABELS, type TicketStatus } from '@/lib/hardware-tickets'
 
@@ -285,6 +285,9 @@ export async function loanHardwareDevice(deviceId: string, studentId: string, no
   const { data: student } = await admin.from('users').select('id, role').eq('id', studentId).maybeSingle()
   if (!student || student.role !== 'student') return { ok: false, error: 'Choose a student.' }
 
+  const reserved = await reservedForSomeoneElse(admin, [deviceId], studentId)
+  if (reserved) return { ok: false, error: reserved }
+
   // Conditional update: only an in-stock device with no holder can be loaned, so two people
   // loaning the same device at once can't both succeed.
   const { data: updated, error } = await admin.from('hardware_devices')
@@ -487,6 +490,8 @@ export async function recordHardwareReplacement(input: ReplacementInput): Promis
     if (!oldDevice || !['on_loan', 'owned_by_student'].includes(oldDevice.status)) {
       return { ok: false, error: 'Only a laptop the student has on loan or owns can be replaced.' }
     }
+    const reserved = await reservedForSomeoneElse(admin, [input.newDeviceId!], input.studentId)
+    if (reserved) return { ok: false, error: reserved }
     const newStatus = oldDevice.status === 'owned_by_student' ? 'owned_by_student' : 'on_loan'
     const { data: sent, error: sendError } = await admin.from('hardware_devices')
       .update({ status: newStatus, current_holder_id: input.studentId, updated_at: now() })

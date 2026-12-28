@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { getHardwareViewer } from '@/lib/hardware-access'
-import { loadDevices, loadPeople, loadReplacements, loadStudentHardware } from '@/lib/hardware-server'
+import { loadDevices, loadPeople, loadReplacements, loadReservations, loadStudentHardware } from '@/lib/hardware-server'
 import { loadStudentTickets } from '@/lib/hardware-tickets-server'
 import { TICKET_STATUS_LABELS } from '@/lib/hardware-tickets'
 import { formatPacific } from '@/lib/hardware'
@@ -29,14 +29,17 @@ export default async function StudentHardwarePage({ params }: { params: Promise<
   const { data: student } = await admin.from('users').select('id, name, email').eq('id', userId).maybeSingle()
   if (!student) notFound()
 
-  const [{ currentDevices, pastDevices, history }, replacements, inStock, tickets, equipment, onboarding] = await Promise.all([
+  const [{ currentDevices, pastDevices, history }, replacements, allInStock, tickets, equipment, onboarding, reservations] = await Promise.all([
     loadStudentHardware(admin, student.id),
     loadReplacements(admin, student.id),
     loadDevices(admin, { status: 'in_stock' }),
     loadStudentTickets(admin, student.id),
     loadCohortEquipment(admin, [student.id]),
     loadMyOnboarding(admin, student.id),
+    loadReservations(admin),
   ])
+  // Devices set aside for someone else in a class shipment can't be loaned or shipped here
+  const inStock = allInStock.filter(d => (reservations.get(d.id)?.studentId ?? student.id) === student.id)
   const shipments = equipment.shipments.get(student.id) ?? []
   const plans = equipment.plans.get(student.id) ?? []
   const needs = needsFor(equipment.needs, student.id)

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { getHardwareViewer } from '@/lib/hardware-access'
-import { loadBatch, loadDevice, loadDeviceEvents, loadOpenReturnForDevice, loadPeople, loadSubscriptions, loadWaitlist } from '@/lib/hardware-server'
+import { loadBatch, loadDevice, loadDeviceEvents, loadOpenReturnForDevice, loadPeople, loadReservations, loadSubscriptions, loadWaitlist } from '@/lib/hardware-server'
 import { pacificToday } from '@/lib/hardware-reminders'
 import HotspotPlanCard from '@/components/hardware/HotspotPlanCard'
 import {
@@ -27,14 +27,16 @@ export default async function DevicePage({ params }: { params: Promise<{ deviceI
   const device = await loadDevice(admin, deviceId)
   if (!device) notFound()
 
-  const [events, batch, openReturn, waitlist, subscriptions] = await Promise.all([
+  const [events, batch, openReturn, waitlist, subscriptions, reservations] = await Promise.all([
     loadDeviceEvents(admin, device.id),
     loadBatch(admin, device.purchase_batch_id),
     loadOpenReturnForDevice(admin, device.id),
     device.status === 'in_stock' ? loadWaitlist(admin, device.kind) : Promise.resolve([]),
     device.kind === 'hotspot' ? loadSubscriptions(admin, device.id) : Promise.resolve([]),
+    loadReservations(admin),
   ])
-  const people = await loadPeople(admin, [device.current_holder_id, ...events.flatMap(e => [e.actor_id, e.student_id])])
+  const reservation = device.status === 'in_stock' ? reservations.get(device.id) : undefined
+  const people = await loadPeople(admin, [device.current_holder_id, reservation?.studentId ?? null, ...events.flatMap(e => [e.actor_id, e.student_id])])
   const holder = device.current_holder_id ? people.get(device.current_holder_id) : null
 
   const summary = [
@@ -65,6 +67,11 @@ export default async function DevicePage({ params }: { params: Promise<{ deviceI
           </div>
           <div className="border-t border-border px-5 py-4 flex flex-col gap-2">
             <StatusControl device={device} waitlist={waitlist.map(w => w.student)} canManage={viewer.canManage} />
+            {reservation && (
+              <p className="text-sm text-muted-text">
+                Set aside for <Link href={`/instructor/hardware/class-shipments/${reservation.classShipmentId}`} className="text-teal-primary hover:underline">{people.get(reservation.studentId)?.name ?? people.get(reservation.studentId)?.email ?? 'a student'}</Link> in a class shipment
+              </p>
+            )}
             {(holder || waitingDays != null) && (
               <p className="text-sm text-muted-text">
                 {holder && (
