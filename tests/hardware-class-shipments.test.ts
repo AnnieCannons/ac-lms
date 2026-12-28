@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  boxesFor, boxNotes, lineIsOpen, lineState, matchScan, repeatedTracking, sendsLaptop, currentWifi, stockCheck, toCsv, toTsv, trackingList, wifiChoiceMoved, wifiKindToSend,
+  boxesFor, boxNotes, lineIsOpen, lineState, matchScan, repeatedTracking, sendsLaptop, currentWifi, stockCheck, toCsv, toTsv, trackingEmail, trackingList, wifiChoiceMoved, wifiKindToSend,
   type ClassShipmentLine, type LineDevice,
 } from '@/lib/hardware-class-shipments'
 
@@ -102,6 +102,14 @@ describe('tracking list', () => {
       ['Bea', 'bea@x.org', 'USPS 9400111899223344556677', '', 'UPS 1Z9'],
       ['Cam', 'cam@x.org', '', '', ''],
     ])
+  })
+  it('writes the email, one entry per box, only once something shipped', () => {
+    expect(trackingEmail('Ana Lopez', [{ kinds: ['laptop', 'hotspot'], shipment: usps }, { kinds: ['booster'], shipment: null }])).toBe([
+      'Hi Ana,', '', 'Here are your device tracking numbers:', '',
+      'Laptop and hotspot: USPS 9400111899223344556677', 'https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223344556677',
+    ].join('\n'))
+    expect(trackingEmail(null, [{ kinds: ['booster'], shipment: { carrier: 'other', tracking_number: 'A1' } }])).toBe('Hi,\n\nHere are your device tracking numbers:\n\nWifi booster: Other A1')
+    expect(trackingEmail('Cam', [{ kinds: ['laptop'], shipment: null }])).toBeNull()
   })
   it('pastes and downloads safely', () => {
     expect(toTsv([['A\tb', 'x'], ['=HYPERLINK(1)', '']])).toBe("A b\tx\n'=HYPERLINK(1)\t")

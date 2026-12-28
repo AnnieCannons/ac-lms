@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { getHardwareViewer } from '@/lib/hardware-access'
 import { loadClassShipment, loadClassShipments } from '@/lib/hardware-class-shipments-server'
-import { trackingList } from '@/lib/hardware-class-shipments'
+import { trackingEmail, trackingList } from '@/lib/hardware-class-shipments'
 import HardwareShell from '@/components/hardware/HardwareShell'
 import ClassShipmentPicker from '@/components/hardware/ClassShipmentPicker'
 import TrackingListTable from '@/components/hardware/TrackingListTable'
@@ -19,10 +19,12 @@ export default async function TrackingNumbersPage({ searchParams }: { searchPara
   const view = selected ? await loadClassShipment(admin, selected.id) : null
   const rows = trackingList((view?.rows ?? []).map(r => ({ name: r.student.name ?? r.student.email, email: r.student.email, boxes: r.boxes })))
 
+  const emails = (view?.rows ?? []).map(r => trackingEmail(r.student.name, r.boxes))
+
   return (
     <HardwareShell viewer={viewer} active="tracking-numbers" breadcrumbs={[{ label: 'Hardware', href: '/instructor/hardware' }, { label: 'Tracking numbers' }]}>
       <h1 className="text-2xl font-bold text-dark-text">Tracking numbers</h1>
-      <p className="text-sm text-muted-text mt-1 mb-6">Names and tracking numbers for a class shipment, ready to copy when you email students.</p>
+      <p className="text-sm text-muted-text mt-1 mb-6">Names and tracking numbers for a class shipment, ready to copy when you email students. Write email makes the message for you.</p>
       {!view ? (
         <p className="text-sm text-muted-text">
           No class shipments yet. <Link href="/instructor/hardware/class-shipments/new" className="font-semibold text-teal-primary hover:underline">Start a class shipment</Link>
@@ -35,7 +37,7 @@ export default async function TrackingNumbersPage({ searchParams }: { searchPara
               A number appears once its box is marked shipped. <Link href={`/instructor/hardware/class-shipments/${view.shipment.id}/tracking`} className="font-semibold text-teal-primary hover:underline">Add tracking</Link>
             </p>
           </div>
-          <TrackingListTable key={view.shipment.id} rows={rows} fileName={`${view.shipment.name} tracking`} />
+          <TrackingListTable key={view.shipment.id} rows={rows} emails={emails} fileName={`${view.shipment.name} tracking`} />
         </div>
       )}
     </HardwareShell>

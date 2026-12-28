@@ -2,7 +2,7 @@
 // box by box (no database access). See _plans/hardware-class-shipments.md.
 
 import { KIND_LABELS, serialKey, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
-import { CARRIER_LABELS, type Carrier, type StudentNeeds, type WifiChoice } from '@/lib/hardware-shipping'
+import { CARRIER_LABELS, kindList, trackingUrl, type Carrier, type StudentNeeds, type WifiChoice } from '@/lib/hardware-shipping'
 
 export const DEFAULT_HOTSPOT_VENDOR = 'Mission Telecom'
 
@@ -259,4 +259,25 @@ export function toTsv(table: string[][]): string {
 
 export function toCsv(table: string[][]): string {
   return table.map(row => row.map(c => `"${safeCell(c).replace(/"/g, '""')}"`).join(',')).join('\r\n')
+}
+
+export const TRACKING_EMAIL_SUBJECT = 'Your AnnieCannons tracking numbers'
+
+/**
+ * Plain text to paste into an email, one entry per box ("Laptop and hotspot: USPS 9400…") with
+ * its tracking link. Null until something has shipped.
+ */
+export function trackingEmail(name: string | null, boxes: {
+  kinds: DeviceKind[]
+  shipment: { carrier: Carrier; tracking_number: string } | null
+}[]): string | null {
+  const entries = boxes.flatMap(({ kinds, shipment }) => {
+    if (!shipment) return []
+    const what = kindList(kinds)
+    const link = trackingUrl(shipment.carrier, shipment.tracking_number)
+    return [`${what[0].toUpperCase()}${what.slice(1)}: ${CARRIER_LABELS[shipment.carrier]} ${shipment.tracking_number}${link ? `\n${link}` : ''}`]
+  })
+  if (entries.length === 0) return null
+  const first = name?.trim().split(/\s+/)[0]
+  return [`Hi${first ? ` ${first}` : ''},`, 'Here are your device tracking numbers:', ...entries].join('\n\n')
 }
