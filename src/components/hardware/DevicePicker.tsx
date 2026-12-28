@@ -51,7 +51,7 @@ export default function DevicePicker({ kind, devices, value, onChange }: {
     return (
       <div>
         <p className={labelCls}>{label}</p>
-        <p className="mt-1 text-sm text-muted-text">No {label.toLowerCase()}s free in stock. Add the new inventory, then come back to this student.</p>
+        <p className="mt-1 text-sm text-muted-text">No {label.toLowerCase()}s are available. Add the new inventory, then return to this student.</p>
       </div>
     )
   }
@@ -62,7 +62,7 @@ export default function DevicePicker({ kind, devices, value, onChange }: {
         <input className={`${inputCls} mt-1`} value={q} onChange={e => { setQ(e.target.value); setMiss(false) }} onKeyDown={onKeyDown} placeholder={kind === 'booster' ? 'Type or scan the tag' : 'Type or scan the tag or serial number'} autoComplete="off" aria-controls={id} />
       </label>
       {(miss || (q.trim() && matches.length === 0)) && (
-        <p role="alert" className="text-xs text-red-600 mt-1">No free {label.toLowerCase()} matches. It may not be added yet, or it&apos;s set aside for someone else.</p>
+        <p role="alert" className="text-xs text-red-600 mt-1">No available {label.toLowerCase()} matches. It may not be in the inventory yet, or it may be assigned to another student.</p>
       )}
       <ul id={id} className="mt-1 rounded-lg border border-border divide-y divide-border overflow-hidden empty:hidden">
         {matches.slice(0, SHOWN).map(d => (

@@ -58,11 +58,38 @@ export default async function ClassShipmentPage({ params }: { params: Promise<{ 
         </div>
 
         {stock.length > 0 && (
-          <section aria-label="Stock check" className={`rounded-xl border px-4 py-3 text-sm ${short ? 'badge-amber' : 'border-border bg-surface text-dark-text'}`}>
-            <strong>Stock check: </strong>
-            {stock.map(s => `${s.needed} ${KIND_LABELS[s.kind].toLowerCase()}${s.needed === 1 ? '' : 's'} still to pick, ${s.available} free in stock`).join(' · ')}.
-            {short && <> <Link href="/instructor/hardware/purchases/new" className="underline font-semibold">Add a purchase</Link>, then come back.</>}
-          </section>
+          <Card
+            title="Inventory for this shipment"
+            action={short ? <Link href="/instructor/hardware/purchases/new" className="text-xs font-semibold text-teal-primary hover:underline">+ Add a purchase</Link> : undefined}
+          >
+            <p className="text-sm text-dark-text mb-3">
+              {short ? 'There isn’t enough equipment in stock for every student yet. Add the new inventory before assigning the rest.' : 'There’s enough equipment in stock for every student.'}
+            </p>
+            <table className="w-full max-w-lg text-sm">
+              <thead>
+                <tr className="text-left text-xs text-muted-text">
+                  <th scope="col" className="py-2 pr-4 font-semibold">Equipment</th>
+                  <th scope="col" className="py-2 pr-4 font-semibold text-right">Needed</th>
+                  <th scope="col" className="py-2 pr-4 font-semibold text-right">Available</th>
+                  <th scope="col" className="py-2 font-semibold text-right">Short by</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {stock.map(s => {
+                  const missing = Math.max(0, s.needed - s.available)
+                  return (
+                    <tr key={s.kind} className="text-dark-text">
+                      <th scope="row" className="py-2 pr-4 text-left font-medium">{KIND_LABELS[s.kind]}s</th>
+                      <td className="py-2 pr-4 text-right">{s.needed}</td>
+                      <td className="py-2 pr-4 text-right">{s.available}</td>
+                      <td className={`py-2 text-right ${missing ? 'font-semibold text-amber-700' : 'text-muted-text'}`}>{missing || '—'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            <p className="text-xs text-muted-text mt-3">Needed counts students who haven&apos;t been assigned one yet. Equipment shipped by a vendor isn&apos;t counted.</p>
+          </Card>
         )}
 
         <Card title="Students" action={<AddStudentButton classShipmentId={id} />}>

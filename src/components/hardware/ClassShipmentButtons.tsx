@@ -33,7 +33,7 @@ export function AddStudentButton({ classShipmentId }: { classShipmentId: string 
 export function RemoveStudentButton({ lineId, name }: { lineId: string; name: string }) {
   const router = useRouter()
   async function remove() {
-    if (!window.confirm(`Take ${name} out of this shipment? Anything set aside for them goes back to being free.`)) return
+    if (!window.confirm(`Take ${name} out of this shipment? Any equipment assigned to them becomes available again.`)) return
     const res = await removeFromClassShipment(lineId)
     if (!res.ok) window.alert(res.error)
     router.refresh()
@@ -44,7 +44,7 @@ export function RemoveStudentButton({ lineId, name }: { lineId: string; name: st
 export function CancelShipmentButton({ classShipmentId }: { classShipmentId: string }) {
   const router = useRouter()
   async function cancel() {
-    if (!window.confirm('Cancel this class shipment? The choices you made here are deleted and the devices are free again. Wifi choices stay on each student.')) return
+    if (!window.confirm('Cancel this class shipment? The choices you made here are deleted and the equipment becomes available again. Wifi choices stay on each student.')) return
     const res = await deleteClassShipment(classShipmentId)
     if (!res.ok) { window.alert(res.error); router.refresh(); return }
     router.push('/instructor/hardware/class-shipments')
