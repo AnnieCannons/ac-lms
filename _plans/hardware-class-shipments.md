@@ -5,7 +5,7 @@ A walkthrough for sending a whole class their laptops and wifi devices. Built 20
 ## Decisions (from Catie, 2026-12-28)
 - Two parts: assign equipment first (which sets it aside), enter tracking numbers later. Students are told only when their box has a tracking number.
 - A hotspot or booster can come from the vendor. It waits on "Waiting on vendor" (also on Needs attention) until its tracking number, and a hotspot's IMEI or phone number, are in; the device is added to the tracker then.
-- Start from an Enrollment Readiness course with students on the laptop waitlist ticked; anyone else can be added.
+- Start from an Enrollment Readiness course. Everyone who finished and is waiting for equipment is included automatically, with no checkboxes (they looked like passing a student). Students in a current Enrollment Readiness course who haven't finished can't be added, on the page or on the server (`loadUnfinishedStudents`).
 - Laptops are picked by typing or scanning a tag or serial number, in stock only.
 - A wifi device goes in the laptop's box unless "separate box" is ticked.
 - Instructors, staff and admins only. No addresses; they stay in Airtable.

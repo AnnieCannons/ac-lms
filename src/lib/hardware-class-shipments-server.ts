@@ -1,7 +1,8 @@
 import type { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { DEVICE_COLUMNS, loadDevices, loadPeople, loadReservations, type Person } from '@/lib/hardware-server'
-import { loadCohortEquipment, needsFor } from '@/lib/onboarding-server'
-import type { DeviceKind, HardwareDevice } from '@/lib/hardware'
+import { loadCohortEquipment, loadCohorts, needsFor } from '@/lib/onboarding-server'
+import { courseIsCurrent, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
+import { pacificToday } from '@/lib/hardware-reminders'
 import { SHIPMENT_COLUMNS, type Shipment, type StudentNeeds, type WifiChoice } from '@/lib/hardware-shipping'
 import {
   LINE_COLUMNS,
@@ -107,15 +108,17 @@ export async function loadClassShipments(admin: Admin): Promise<ClassShipmentSum
   })
 }
 
-/** Students with something still to ship in a class shipment: student id → shipment name. */
-export async function loadOpenLineStudents(admin: Admin): Promise<Map<string, string>> {
+export type OpenShipment = { id: string; name: string }
+
+/** Students with something still to ship in a class shipment: student id → that shipment. */
+export async function loadOpenLineStudents(admin: Admin): Promise<Map<string, OpenShipment>> {
   const [{ data: lines }, { data: shipments }] = await Promise.all([
     admin.from('hardware_class_shipment_students').select(LINE_COLUMNS).order('created_at', { ascending: false }).limit(1000),
     admin.from('hardware_class_shipments').select('id, name'),
   ])
   const names = new Map(((shipments ?? []) as { id: string; name: string }[]).map(s => [s.id, s.name]))
   return new Map(((lines as ClassShipmentLine[] | null) ?? []).filter(lineIsOpen)
-    .map(l => [l.student_id, names.get(l.class_shipment_id) ?? 'another shipment']))
+    .map(l => [l.student_id, { id: l.class_shipment_id, name: names.get(l.class_shipment_id) ?? 'another shipment' }]))
 }
 
 export type VendorWait = { lineId: string; classShipmentId: string; student: Person; kind: 'hotspot' | 'booster'; vendor: string }
@@ -132,4 +135,23 @@ export async function loadVendorWaits(admin: Admin): Promise<VendorWait[]> {
     lineId: r.id, classShipmentId: r.class_shipment_id, kind: r.wifi_kind, vendor: r.wifi_vendor ?? 'the vendor',
     student: people.get(r.student_id) ?? { id: r.student_id, name: null, email: '' },
   }))
+}
+
+/**
+ * Of these students, the ones in a current Enrollment Readiness course who haven't finished
+ * one (no Completed row). They can't go in a class shipment. Students in no such course aren't
+ * held back, so someone further along can still be sent equipment.
+ */
+export async function loadUnfinishedStudents(admin: Admin, studentIds: string[], today: string = pacificToday()): Promise<Set<string>> {
+  const courseIds = (await loadCohorts(admin)).filter(c => courseIsCurrent(c, today)).map(c => c.id)
+  if (courseIds.length === 0 || studentIds.length === 0) return new Set()
+  const [enrolled, completed] = await Promise.all([
+    admin.from('course_enrollments').select('user_id').in('course_id', courseIds).in('user_id', studentIds).eq('role', 'student'),
+    admin.from('course_completions').select('user_id').in('course_id', courseIds).in('user_id', studentIds),
+  ])
+  // Never treat a failed lookup as "everyone finished"
+  const error = enrolled.error ?? completed.error
+  if (error) throw new Error(`Could not check who finished Enrollment Readiness: ${error.message}`)
+  const done = new Set(((completed.data ?? []) as { user_id: string }[]).map(r => r.user_id))
+  return new Set(((enrolled.data ?? []) as { user_id: string }[]).map(r => r.user_id).filter(id => !done.has(id)))
 }

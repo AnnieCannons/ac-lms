@@ -181,7 +181,7 @@ export default function Hardware() {
       title: 'Sending a Whole Class Their Equipment',
       content: (
         <>
-            <DocStep number={1}>Go to <strong>Class shipments</strong> and click <strong>Start a class shipment</strong>. Pick the Enrollment Readiness course; students waiting for a laptop are already ticked. Add or untick anyone.</DocStep>
+            <DocStep number={1}>Go to <strong>Class shipments</strong> and click <strong>Start a class shipment</strong>. Pick the Enrollment Readiness course; everyone who finished it and is waiting for equipment is included. Students who haven&apos;t finished can&apos;t be added until their work is marked Complete.</DocStep>
             <DocStep number={2}><strong>Assign equipment.</strong> For each student, type or scan the laptop&apos;s tag or serial number, choose their wifi, and say whether we or the vendor are shipping it. Click <strong>Save and next</strong>. You can stop and come back any time.</DocStep>
             <DocStep number={3}><strong>Review and pack.</strong> See what&apos;s missing and print the packing list.</DocStep>
             <DocStep number={4}><strong>Add tracking.</strong> Enter the tracking numbers and click <strong>Mark shipped</strong>. Only then are students told. Vendor items wait here until you have their tracking number (and a hotspot&apos;s IMEI or phone number).</DocStep>

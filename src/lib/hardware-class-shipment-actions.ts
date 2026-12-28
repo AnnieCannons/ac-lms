@@ -5,7 +5,7 @@ import { getHardwareActor } from '@/lib/hardware-access'
 import { createHardwareDevice } from '@/lib/hardware-actions'
 import { setStudentNeeds, shipToStudent } from '@/lib/hardware-shipping-actions'
 import { DEVICE_COLUMNS, reservedForSomeoneElse } from '@/lib/hardware-server'
-import { loadOpenLineStudents } from '@/lib/hardware-class-shipments-server'
+import { loadOpenLineStudents, loadUnfinishedStudents, type OpenShipment } from '@/lib/hardware-class-shipments-server'
 import { loadCohortEquipment, needsFor } from '@/lib/onboarding-server'
 import { blankToNull, emptyDeviceInput, KIND_LABELS, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
 import { isWifiChoice, validateShipInput, type Carrier } from '@/lib/hardware-shipping'
@@ -50,18 +50,21 @@ async function newLines(admin: Admin, classShipmentId: string, studentIds: strin
   })
 }
 
-/** Of these ids, the real students who aren't already in an unfinished class shipment. */
-async function eligible(admin: Admin, ids: string[]): Promise<{ ids: string[]; busy: number }> {
-  const [{ data }, open] = await Promise.all([
+const NOT_FINISHED = 'hasn’t finished Enrollment Readiness, so they can’t be sent equipment yet. Mark their work Complete first.'
+
+/** Of these ids, the students who can join: finished, and not in another open class shipment. */
+async function eligible(admin: Admin, ids: string[]): Promise<{ ids: string[]; busy: OpenShipment | null; unfinished: number }> {
+  const [{ data }, open, unfinished] = await Promise.all([
     admin.from('users').select('id').in('id', ids).eq('role', 'student'),
     loadOpenLineStudents(admin),
+    loadUnfinishedStudents(admin, ids),
   ])
   const students = ((data ?? []) as { id: string }[]).map(u => u.id)
-  const free = students.filter(id => !open.has(id))
-  return { ids: free, busy: students.length - free.length }
+  const free = students.filter(id => !open.has(id) && !unfinished.has(id))
+  return { ids: free, busy: students.map(id => open.get(id)).find(s => !!s) ?? null, unfinished: unfinished.size }
 }
 
-export async function createClassShipment(input: { name: string; courseId: string | null; studentIds: string[] }): Promise<Result<{ id: string }>> {
+export async function createClassShipment(input: { name: string; courseId: string | null; studentIds: string[] }): Promise<Result<{ id: string }> & { openShipment?: OpenShipment }> {
   const userId = await requireStaff()
   if (!userId) return NOT_AUTHORIZED
   const name = input.name.trim()
@@ -73,8 +76,11 @@ export async function createClassShipment(input: { name: string; courseId: strin
 
   const admin = createServiceSupabaseClient()
   const who = await eligible(admin, ids)
+  if (who.unfinished) return { ok: false, error: `Someone you chose ${NOT_FINISHED}` }
   if (who.ids.length !== ids.length) {
-    return { ok: false, error: who.busy ? 'Someone you chose is already in another class shipment. Refresh and try again.' : 'One of those people isn’t a student.' }
+    return who.busy
+      ? { ok: false, error: `These students are already in a shipment that isn’t finished: ${who.busy.name}.`, openShipment: who.busy }
+      : { ok: false, error: 'One of those people isn’t a student.' }
   }
   const { data, error } = await admin.from('hardware_class_shipments')
     .insert({ name, course_id: input.courseId, created_by: userId }).select('id').single()
@@ -93,6 +99,7 @@ export async function addToClassShipment(classShipmentId: string, studentId: str
   if (!userId) return NOT_AUTHORIZED
   const admin = createServiceSupabaseClient()
   const who = await eligible(admin, [studentId])
+  if (who.unfinished) return { ok: false, error: `This student ${NOT_FINISHED}` }
   if (who.ids.length === 0) return { ok: false, error: who.busy ? 'They’re already in an unfinished class shipment.' : 'Choose a student.' }
   const { error } = await admin.from('hardware_class_shipment_students').insert(await newLines(admin, classShipmentId, who.ids, userId))
   if (error?.code === '23505') return { ok: false, error: 'They’re already in this shipment.' }

@@ -6,6 +6,7 @@ vi.mock('@/lib/hardware-actions', () => ({ createHardwareDevice: vi.fn() }))
 vi.mock('@/lib/hardware-shipping-actions', () => ({ shipToStudent: vi.fn(), setStudentNeeds: vi.fn(async () => ({ ok: true })) }))
 vi.mock('@/lib/onboarding-server', () => ({
   loadCohortEquipment: vi.fn(async () => ({ needs: new Map(), held: new Map(), waiting: new Map(), shipments: new Map(), plans: new Map() })),
+  loadCohorts: vi.fn(async () => [{ id: 'er', name: 'Enrollment Readiness', start_date: null, end_date: null }]),
   needsFor: () => ({ laptop: 'needs', wifi: 'none' }),
 }))
 
@@ -80,10 +81,25 @@ it('refuses TAs and students', async () => {
 })
 
 describe('starting and cancelling', () => {
-  it('won’t put a student in two unfinished shipments', async () => {
+  it('won’t put a student in two unfinished shipments, and says which one is open', async () => {
     const writes = db((table, ops) => table === 'users' ? { data: [{ id: 'st' }] } : table === LINES && has(ops, 'select') ? { data: [line] } : { data: [] })
-    expect(await createClassShipment({ name: 'Jan', courseId: null, studentIds: ['st'] })).toMatchObject({ ok: false })
+    expect(await createClassShipment({ name: 'Jan', courseId: null, studentIds: ['st'] })).toMatchObject({ ok: false, openShipment: { id: 'c1' } })
     expect(writes).toEqual([])
+  })
+  it('won’t add a student who hasn’t finished Enrollment Readiness, and will once they have', async () => {
+    const answer = (finished: boolean) => (table: string, ops: Op[]) =>
+      table === 'users' ? { data: [{ id: 'st' }] }
+      : table === 'course_enrollments' ? { data: [{ user_id: 'st' }] }
+      : table === 'course_completions' ? { data: finished ? [{ user_id: 'st' }] : [] }
+      : table === 'hardware_class_shipments' && has(ops, 'insert') ? { data: { id: 'c1' }, error: null }
+      : { data: [], error: null }
+    const writes = db(answer(false))
+    const refused = { ok: false, error: expect.stringContaining('hasn’t finished Enrollment Readiness') }
+    expect(await createClassShipment({ name: 'Jan', courseId: 'er', studentIds: ['st'] })).toEqual(refused)
+    expect(await addToClassShipment('c1', 'st')).toEqual(refused)
+    expect(writes).toEqual([])
+    db(answer(true))
+    expect(await createClassShipment({ name: 'Jan', courseId: 'er', studentIds: ['st'] })).toEqual({ ok: true, id: 'c1' })
   })
   it('won’t cancel once something shipped', async () => {
     const writes = db(() => ({ data: [{ laptop_shipment_id: 'b1', wifi_shipment_id: null }], error: null }))
