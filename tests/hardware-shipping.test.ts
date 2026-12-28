@@ -9,6 +9,9 @@ import {
   latestShipmentFor,
   monthlyDate,
   nextRenewal,
+  arrivalOverdue,
+  cleanTracking,
+  mergeShippedLoans,
   normalizeTracking,
   ordinalDay,
   pendingEquipment,
@@ -57,6 +60,20 @@ describe('validateShipInput', () => {
     expect(validateShipInput({ ...base, trackingNumber: '  ' })).toMatch(/tracking number/)
     expect(validateShipInput({ ...base, shippedOn: '12/12/2026' })).toMatch(/date/)
   })
+  it('checks Amazon’s arrival date', () => {
+    const amazon = { ...base, carrier: 'amazon' as const, trackingNumber: '' }
+    expect(validateShipInput({ ...amazon, arrivingBy: '2026-12-15' })).toBeNull()
+    expect(validateShipInput({ ...amazon, arrivingBy: '2026-12-11' })).toMatch(/before the date it shipped/)
+    expect(cleanTracking({ carrier: 'amazon', trackingNumber: '113-1', arrivingBy: '2026-12-15' })).toEqual({ trackingNumber: '', arrivingBy: '2026-12-15' })
+    expect(cleanTracking({ carrier: 'usps', trackingNumber: '9 4', arrivingBy: '2026-12-15' })).toEqual({ trackingNumber: '94', arrivingBy: '' })
+    expect(arrivalOverdue({ arriving_by: '2026-12-15' }, '2026-12-15')).toBe(false)
+    expect(arrivalOverdue({ arriving_by: '2026-12-15' }, '2026-12-16')).toBe(true)
+    expect(arrivalOverdue({ arriving_by: null }, '2026-12-16')).toBe(true)
+  })
+  it('lets Amazon, and only Amazon, go without a tracking number', () => {
+    expect(validateShipInput({ ...base, carrier: 'amazon', trackingNumber: '' })).toBeNull()
+    expect(validateShipInput({ ...base, carrier: 'other', trackingNumber: '' })).toMatch(/tracking number/)
+  })
   it('refuses the same device twice', () => {
     expect(validateShipInput({ ...base, heldDeviceIds: ['d1'] })).toMatch(/twice/)
   })
@@ -70,6 +87,14 @@ describe('shippedMessage', () => {
     expect(m.text).toContain('Hi Jordan!')
     expect(m.text).toContain('https://tools.usps.com/go/TrackConfirmAction?tLabels=9400123')
     expect(m.text).toContain('"I got it"')
+  })
+  it('says it is coming from Amazon when there is no number', () => {
+    const m = shippedMessage('Jo', ['booster'], 'amazon', '', 'u')
+    expect(m.bell).toBe('Your wifi booster is on the way from Amazon!')
+    expect(m.text).toContain("It's coming from Amazon.")
+    const dated = shippedMessage('Jo', ['booster'], 'amazon', '', 'u', '2027-01-03')
+    expect(dated.bell).toBe('Your wifi booster is on the way from Amazon! Arriving by Jan 3, 2027.')
+    expect(dated.text).toContain("It's coming from Amazon and should arrive by Jan 3, 2027.")
   })
   it('handles one item and no name', () => {
     const m = shippedMessage(null, ['laptop'], 'other', 'ABC', 'u')
@@ -215,5 +240,26 @@ describe('wifiChoiceForDevices', () => {
   it('never overwrites a deliberate choice', () => {
     expect(wifiChoiceForDevices('comcast_now', ['booster'])).toBeNull()
     expect(wifiChoiceForDevices('hotspot', ['booster'])).toBeNull()
+  })
+})
+
+describe('mergeShippedLoans', () => {
+  const event = (id: string, type: string, notes: string | null, at: string, device = 'd1') =>
+    ({ id, type, notes, created_at: at, device_id: device, student_id: 'st', actor_id: 'me' }) as never
+  it('shows a loan and its shipment as one entry with the tracking', () => {
+    const out = mergeShippedLoans([
+      event('2', 'shipped', 'USPS 1', '2026-12-28T20:39:02Z'),
+      event('1', 'loaned', 'Shipped', '2026-12-28T20:39:01Z'),
+    ])
+    expect(out).toEqual([expect.objectContaining({ id: '2', type: 'loaned_and_shipped', notes: 'USPS 1' })])
+  })
+  it('leaves other loans and shipments alone', () => {
+    const events = [
+      event('5', 'shipped', 'USPS 2', '2026-12-28T20:39:02Z', 'd2'),
+      event('4', 'shipped', 'USPS 1', '2026-12-20T10:00:00Z'),
+      event('3', 'loaned', 'Shipped', '2026-12-10T10:00:00Z'),
+      event('2', 'loaned', 'Picked up', '2026-12-20T10:00:00Z'),
+    ]
+    expect(mergeShippedLoans(events)).toEqual(events)
   })
 })

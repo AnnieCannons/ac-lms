@@ -9,16 +9,17 @@ import { notifyByEmail } from '@/lib/slack'
 import { DEVICE_COLUMNS, reservedForSomeoneElse } from '@/lib/hardware-server'
 import { blankToNull, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
 import {
-  CARRIER_LABELS,
   LAPTOP_NEED_LABELS,
   SHIPPED_NOTIFICATION_TYPE,
   WIFI_LABELS,
   deviceKindsNeeded,
-  isCarrier,
   isDateOnly,
   isLaptopNeed,
   isWifiChoice,
-  normalizeTracking,
+  shipmentLabel,
+  SHIPPED_LOAN_NOTE,
+  trackingProblem,
+  cleanTracking,
   parseCost,
   shippedMessage,
   validateInternetPlanInput,
@@ -136,7 +137,7 @@ export async function shipToStudent(input: ShipInput): Promise<Result<{ shipment
     ...input,
     loanDeviceIds: [...new Set(input.loanDeviceIds.filter(Boolean))],
     heldDeviceIds: [...new Set(input.heldDeviceIds.filter(Boolean))],
-    trackingNumber: normalizeTracking(input.trackingNumber ?? ''),
+    ...cleanTracking(input),
   }
   const invalid = validateShipInput(clean)
   if (invalid) return { ok: false, error: invalid }
@@ -175,7 +176,7 @@ export async function shipToStudent(input: ShipInput): Promise<Result<{ shipment
       const missing = clean.loanDeviceIds.filter(id => !got.has(id)).map(id => devices.get(id)?.asset_tag ?? 'A device')
       return { ok: false, error: error ? error.message : `${missing.join(', ')} ${missing.length === 1 ? 'was' : 'were'} just taken by someone else. Nothing was shipped.` }
     }
-    await admin.from('hardware_events').insert(clean.loanDeviceIds.map(id => ({ device_id: id, student_id: student.id, type: 'loaned', notes: 'Shipped', actor_id: actor.userId })))
+    await admin.from('hardware_events').insert(clean.loanDeviceIds.map(id => ({ device_id: id, student_id: student.id, type: 'loaned', notes: SHIPPED_LOAN_NOTE, actor_id: actor.userId })))
     for (const id of clean.loanDeviceIds) {
       await admin.from('hardware_waitlist')
         .update({ fulfilled_at: now(), fulfilled_device_id: id })
@@ -189,6 +190,7 @@ export async function shipToStudent(input: ShipInput): Promise<Result<{ shipment
     carrier: clean.carrier,
     tracking_number: clean.trackingNumber,
     shipped_on: clean.shippedOn,
+    arriving_by: blankOr(clean.arrivingBy),
     notes: blankOr(clean.notes),
     created_by: actor.userId,
   }).select('id').single()
@@ -198,11 +200,11 @@ export async function shipToStudent(input: ShipInput): Promise<Result<{ shipment
     return { ok: false, error: `The devices were loaned, but the shipment couldn't be saved (${shipError?.message ?? 'unknown error'}). Ship again with them ticked.` }
   }
 
-  const label = `${CARRIER_LABELS[clean.carrier]} ${clean.trackingNumber}`
+  const label = shipmentLabel({ carrier: clean.carrier, tracking_number: clean.trackingNumber, arriving_by: clean.arrivingBy })
   await admin.from('hardware_events').insert(ids.map(id => ({ device_id: id, student_id: student.id, type: 'shipped', notes: label, actor_id: actor.userId })))
 
   const kinds = ids.map(id => devices.get(id)?.kind).filter((k): k is DeviceKind => !!k)
-  const message = shippedMessage(student.name, kinds, clean.carrier, clean.trackingNumber, `${appUrl()}/account#equipment`)
+  const message = shippedMessage(student.name, kinds, clean.carrier, clean.trackingNumber, `${appUrl()}/account#equipment`, clean.arrivingBy)
   await admin.from('notifications').insert({ user_id: student.id, type: SHIPPED_NOTIFICATION_TYPE, message: message.bell })
   if (student.email) {
     const email = student.email
@@ -219,17 +221,16 @@ export async function shipToStudent(input: ShipInput): Promise<Result<{ shipment
   return { ok: true, shipmentId: (shipment as { id: string }).id }
 }
 
-/** Fixes a typo in a shipment's carrier, tracking number, date or note. Staff only. */
-export async function updateShipment(shipmentId: string, change: { carrier: Carrier; trackingNumber: string; shippedOn: string; notes: string }): Promise<Result> {
+/** Fixes a shipment's carrier, tracking number, dates or note. Staff only. */
+export async function updateShipment(shipmentId: string, change: { carrier: Carrier; trackingNumber: string; shippedOn: string; arrivingBy?: string; notes: string }): Promise<Result> {
   const staff = await requireStaff()
   if (!staff) return { ok: false, error: 'Not authorized.' }
-  if (!isCarrier(change.carrier)) return { ok: false, error: 'Choose a carrier.' }
-  const tracking = normalizeTracking(change.trackingNumber ?? '')
-  if (!tracking) return { ok: false, error: 'Add the tracking number.' }
-  if (!isDateOnly(change.shippedOn)) return { ok: false, error: 'Choose the date it shipped.' }
+  const problem = trackingProblem(change)
+  if (problem) return { ok: false, error: problem }
+  const { trackingNumber, arrivingBy } = cleanTracking(change)
   const admin = createServiceSupabaseClient()
   const { data, error } = await admin.from('hardware_shipments')
-    .update({ carrier: change.carrier, tracking_number: tracking, shipped_on: change.shippedOn, notes: blankOr(change.notes) })
+    .update({ carrier: change.carrier, tracking_number: trackingNumber, shipped_on: change.shippedOn, arriving_by: blankOr(arrivingBy), notes: blankOr(change.notes) })
     .eq('id', shipmentId).select('student_id')
   if (error) return { ok: false, error: error.message }
   const row = (data ?? [])[0] as { student_id: string } | undefined

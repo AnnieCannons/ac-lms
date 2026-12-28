@@ -193,6 +193,8 @@ export type ShipBoxInput = {
   carrier: Carrier
   trackingNumber: string
   shippedOn: string
+  /** When it should arrive (Amazon only) */
+  arrivingBy?: string
   /** For a device coming from a vendor: what identifies it (a hotspot's IMEI or phone number) */
   vendorDevice?: { imei: string; phoneNumber: string; makeModel: string }
 }
@@ -231,7 +233,7 @@ export async function shipClassBox(lineId: string, boxKey: BoxKey, input: ShipBo
   if (!box) return { ok: false, error: 'This box changed. Refresh and try again.' }
   if (box.shipmentId) return { ok: true, alreadyShipped: true }
 
-  const shared = { studentId: line.student_id, carrier: input.carrier, trackingNumber: input.trackingNumber, shippedOn: input.shippedOn, notes: boxNotes(line, box) }
+  const shared = { studentId: line.student_id, carrier: input.carrier, trackingNumber: input.trackingNumber, shippedOn: input.shippedOn, arrivingBy: input.arrivingBy, notes: boxNotes(line, box) }
   // Check the tracking details before a vendor's device is added to the tracker
   const invalid = validateShipInput({ ...shared, loanDeviceIds: ['check'], heldDeviceIds: [] })
   if (invalid) return { ok: false, error: invalid }

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { shipClassBox } from '@/lib/hardware-class-shipment-actions'
-import { CARRIERS, CARRIER_LABELS, type Carrier } from '@/lib/hardware-shipping'
+import { CARRIERS, CARRIER_LABELS, usesArrivalDate, type Carrier } from '@/lib/hardware-shipping'
 import { repeatedTracking, type BoxKey } from '@/lib/hardware-class-shipments'
 import Card from './Card'
 import { inputCls, labelCls } from './DeviceForm'
@@ -17,8 +17,10 @@ export type TrackingBox = {
   needsDevice: 'hotspot' | 'booster' | null
 }
 
-type Entry = { tracking: string; carrier: Carrier | null; imei: string; phone: string; model: string }
-const blank: Entry = { tracking: '', carrier: null, imei: '', phone: '', model: '' }
+/** Amazon boxes take an arrival date, or noDate ticked when there isn't one yet. One or the other is
+ *  needed per box, so choosing Amazon for every box can't mark them all shipped by itself. */
+type Entry = { tracking: string; arrivingBy: string; noDate: boolean; carrier: Carrier | null; imei: string; phone: string; model: string }
+const blank: Entry = { tracking: '', arrivingBy: '', noDate: false, carrier: null, imei: '', phone: '', model: '' }
 const keyOf = (b: TrackingBox) => `${b.lineId}:${b.boxKey}`
 
 /** Type every tracking number on one screen, then mark all the filled-in boxes shipped. */
@@ -35,14 +37,15 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
   const entry = (b: TrackingBox) => entries[keyOf(b)] ?? blank
   const set = (b: TrackingBox, change: Partial<Entry>) => setEntries(prev => ({ ...prev, [keyOf(b)]: { ...(prev[keyOf(b)] ?? blank), ...change } }))
   const all = [...ours, ...vendor]
-  const filled = all.filter(b => entry(b).tracking.trim())
+  const carrierOf = (b: TrackingBox) => entry(b).carrier ?? carrier
+  const filled = all.filter(b => usesArrivalDate(carrierOf(b)) ? entry(b).arrivingBy || entry(b).noDate : entry(b).tracking.trim())
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
     setDone(null)
     setErrors({})
-    const twice = repeatedTracking(filled.map(b => entry(b).tracking))
+    const twice = repeatedTracking(filled.filter(b => !usesArrivalDate(carrierOf(b))).map(b => entry(b).tracking))
     if (twice.length) { setError(`The same tracking number is on more than one box: ${twice.join(', ')}`); return }
     const failed: Record<string, string> = {}
     let sent = 0
@@ -52,9 +55,10 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
       const it = entry(b)
       try {
         const res = await shipClassBox(b.lineId, b.boxKey, {
-          carrier: it.carrier ?? carrier,
+          carrier: carrierOf(b),
           trackingNumber: it.tracking,
           shippedOn,
+          arrivingBy: it.arrivingBy,
           vendorDevice: b.needsDevice ? { imei: it.imei, phoneNumber: it.phone, makeModel: it.model } : undefined,
         })
         if (res.ok) sent += 1
@@ -82,15 +86,28 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
           </div>
           <label className="text-xs font-semibold text-muted-text">
             Carrier
-            <select className={`${inputCls} mt-1`} value={it.carrier ?? carrier} onChange={e => set(b, { carrier: e.target.value as Carrier })}>
+            <select className={`${inputCls} mt-1`} value={carrierOf(b)} onChange={e => set(b, { carrier: e.target.value as Carrier })}>
               {CARRIERS.map(c => <option key={c} value={c}>{CARRIER_LABELS[c]}</option>)}
             </select>
           </label>
-          <label className="text-xs font-semibold text-muted-text">
-            Tracking number<span className="sr-only"> for {b.name}</span>
-            <input className={`${inputCls} mt-1 font-mono`} value={it.tracking} onChange={e => set(b, { tracking: e.target.value })} autoComplete="off" />
-          </label>
+          {usesArrivalDate(carrierOf(b)) ? (
+            <label className="text-xs font-semibold text-muted-text">
+              Arriving by<span className="sr-only"> for {b.name}</span>
+              <input type="date" className={`${inputCls} mt-1`} value={it.arrivingBy} min={shippedOn} onChange={e => set(b, { arrivingBy: e.target.value })} />
+            </label>
+          ) : (
+            <label className="text-xs font-semibold text-muted-text">
+              Tracking number<span className="sr-only"> for {b.name}</span>
+              <input className={`${inputCls} mt-1 font-mono`} value={it.tracking} onChange={e => set(b, { tracking: e.target.value })} autoComplete="off" />
+            </label>
+          )}
         </div>
+        {usesArrivalDate(carrierOf(b)) && !it.arrivingBy && (
+          <label className="flex items-center gap-2 text-sm text-dark-text mt-3">
+            <input type="checkbox" checked={it.noDate} onChange={e => set(b, { noDate: e.target.checked })} />
+            Shipped, no arrival date yet<span className="sr-only"> for {b.name}</span>
+          </label>
+        )}
         {b.needsDevice && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
             {b.needsDevice === 'hotspot' && (
@@ -128,7 +145,7 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
       {ours.length > 0 && <Card title={`Our boxes · ${ours.length}`}><ul className="flex flex-col divide-y divide-border">{ours.map(row)}</ul></Card>}
       {vendor.length > 0 && (
         <Card title={`Waiting on vendor · ${vendor.length}`}>
-          <p className="text-xs text-muted-text mb-4">Leave these blank until the vendor sends the details. No tracking number? Choose Other and use the order number.</p>
+          <p className="text-xs text-muted-text mb-4">Leave these blank until the vendor sends the details. Coming from Amazon? Choose Amazon and pick the arrival date.</p>
           <ul className="flex flex-col divide-y divide-border">{vendor.map(row)}</ul>
         </Card>
       )}
@@ -138,7 +155,7 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
           <button type="submit" disabled={!!progress || filled.length === 0} className="bg-teal-primary text-white text-sm font-semibold px-5 py-2 rounded-full hover:opacity-90 disabled:opacity-60">
             {progress ?? (filled.length === 0 ? 'Mark shipped' : `Mark ${filled.length} ${filled.length === 1 ? 'box' : 'boxes'} shipped`)}
           </button>
-          <p className="text-xs text-muted-text mt-2">Each student gets a bell, a Slack DM and an email with their tracking number. Boxes left blank aren&apos;t touched.</p>
+          <p className="text-xs text-muted-text mt-2">Each student gets a bell, a Slack DM and an email with their tracking number (or arrival date, for Amazon). Boxes left blank aren&apos;t touched.</p>
         </div>
       )}
     </form>

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { KIND_LABELS, formatDateOnly } from '@/lib/hardware'
-import { CARRIER_LABELS, trackingUrl, type EquipmentState } from '@/lib/hardware-shipping'
+import { shipmentLabel, trackingUrl, type EquipmentState } from '@/lib/hardware-shipping'
 import { pacificShortDate } from '@/lib/onboarding'
 
 /** One student's equipment on the onboarding page: what they have, what's on its way, what's left to ship. */
@@ -36,8 +36,8 @@ export default function EquipmentStatusList({ states, studentId }: { states: Equ
                 <span className="text-dark-text">
                   shipped {formatDateOnly(ship.shipped_on)} ·{' '}
                   {url
-                    ? <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-teal-primary hover:underline">{CARRIER_LABELS[ship.carrier]} {ship.tracking_number}<span className="sr-only"> (opens in a new tab)</span></a>
-                    : <span className="font-mono">{CARRIER_LABELS[ship.carrier]} {ship.tracking_number}</span>}
+                    ? <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-teal-primary hover:underline">{shipmentLabel(ship)}<span className="sr-only"> (opens in a new tab)</span></a>
+                    : <span className="font-mono">{shipmentLabel(ship)}</span>}
                 </span>
               )}
             </li>

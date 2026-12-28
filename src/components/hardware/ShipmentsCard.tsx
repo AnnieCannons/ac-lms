@@ -4,13 +4,13 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { markShipmentArrived, updateShipment } from '@/lib/hardware-shipping-actions'
 import { formatDateOnly } from '@/lib/hardware'
-import { CARRIERS, CARRIER_LABELS, trackingUrl, type Carrier, type Shipment } from '@/lib/hardware-shipping'
+import { CARRIERS, CARRIER_LABELS, shipmentLabel, usesArrivalDate, trackingUrl, type Carrier, type Shipment, type ShipmentTracking } from '@/lib/hardware-shipping'
 import { inputCls, labelCls } from './DeviceForm'
 import Card from './Card'
 
-function TrackingLink({ shipment }: { shipment: Pick<Shipment, 'carrier' | 'tracking_number'> }) {
+function TrackingLink({ shipment }: { shipment: ShipmentTracking }) {
   const url = trackingUrl(shipment.carrier, shipment.tracking_number)
-  const text = `${CARRIER_LABELS[shipment.carrier]} ${shipment.tracking_number}`
+  const text = shipmentLabel(shipment)
   return url
     ? <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-teal-primary hover:underline">{text}<span className="sr-only"> (opens in a new tab)</span></a>
     : <span className="font-mono">{text}</span>
@@ -20,16 +20,26 @@ function EditShipment({ shipment, onDone }: { shipment: Shipment; onDone: () => 
   const router = useRouter()
   const [carrier, setCarrier] = useState<Carrier>(shipment.carrier)
   const [tracking, setTracking] = useState(shipment.tracking_number)
+  const [arrivingBy, setArrivingBy] = useState(shipment.arriving_by ?? '')
   const [shippedOn, setShippedOn] = useState(shipment.shipped_on)
   const [notes, setNotes] = useState(shipment.notes ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  function chooseCarrier(next: Carrier) {
+    setCarrier(next)
+    // Amazon has no number box, so an order number typed as tracking moves to the note
+    if (usesArrivalDate(next) && tracking.trim()) {
+      setNotes([notes.trim(), `Number: ${tracking.trim()}`].filter(Boolean).join(' · '))
+      setTracking('')
+    }
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError(null)
-    const res = await updateShipment(shipment.id, { carrier, trackingNumber: tracking, shippedOn, notes })
+    const res = await updateShipment(shipment.id, { carrier, trackingNumber: tracking, shippedOn, arrivingBy, notes })
     setBusy(false)
     if (!res.ok) { setError(res.error); return }
     router.refresh()
@@ -39,13 +49,19 @@ function EditShipment({ shipment, onDone }: { shipment: Shipment; onDone: () => 
   return (
     <form onSubmit={save} className="mt-2 bg-background rounded-xl border border-border p-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
       <label className={labelCls}>Carrier
-        <select className={`${inputCls} mt-1`} value={carrier} onChange={e => setCarrier(e.target.value as Carrier)}>
+        <select className={`${inputCls} mt-1`} value={carrier} onChange={e => chooseCarrier(e.target.value as Carrier)}>
           {CARRIERS.map(c => <option key={c} value={c}>{CARRIER_LABELS[c]}</option>)}
         </select>
       </label>
-      <label className={`${labelCls} sm:col-span-2`}>Tracking number
-        <input className={`${inputCls} mt-1 font-mono`} value={tracking} onChange={e => setTracking(e.target.value)} required />
-      </label>
+      {usesArrivalDate(carrier) ? (
+        <label className={`${labelCls} sm:col-span-2`}>Arriving by (optional)
+          <input type="date" className={`${inputCls} mt-1`} value={arrivingBy} min={shippedOn} onChange={e => setArrivingBy(e.target.value)} />
+        </label>
+      ) : (
+        <label className={`${labelCls} sm:col-span-2`}>Tracking number
+          <input className={`${inputCls} mt-1 font-mono`} value={tracking} onChange={e => setTracking(e.target.value)} required />
+        </label>
+      )}
       <label className={labelCls}>Shipped on
         <input type="date" className={`${inputCls} mt-1`} value={shippedOn} onChange={e => setShippedOn(e.target.value)} required />
       </label>
@@ -112,7 +128,7 @@ export default function ShipmentsCard({
                 </button>
               )}
               {canManage && editing !== s.id && (
-                <button type="button" onClick={() => setEditing(s.id)} className="text-xs font-semibold text-teal-primary hover:underline">Fix tracking</button>
+                <button type="button" onClick={() => setEditing(s.id)} className="text-xs font-semibold text-teal-primary hover:underline">Edit shipment</button>
               )}
             </div>
             {editing === s.id && <EditShipment shipment={s} onDone={() => setEditing(null)} />}

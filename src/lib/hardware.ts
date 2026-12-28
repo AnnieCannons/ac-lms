@@ -59,6 +59,8 @@ export const EVENT_LABELS: Record<string, string> = {
   ticket_opened: 'Support form submitted',
   ticket_updated: 'Ticket updated',
   shipped: 'Shipped',
+  // Never saved: how a loan and its shipment are shown together (mergeShippedLoans)
+  loaned_and_shipped: 'Loaned and shipped',
   arrived: 'Arrived',
   needs_updated: 'Laptop / wifi choice changed',
   internet_plan_added: 'Comcast NOW plan added',

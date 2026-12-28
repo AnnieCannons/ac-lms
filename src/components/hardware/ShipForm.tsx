@@ -4,14 +4,14 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { shipToStudent } from '@/lib/hardware-shipping-actions'
 import { DEVICE_KINDS, KIND_LABELS, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
-import { CARRIERS, CARRIER_LABELS, deviceKindsNeeded, type Carrier, type StudentNeeds } from '@/lib/hardware-shipping'
+import { CARRIERS, CARRIER_LABELS, deviceKindsNeeded, usesArrivalDate, type Carrier, type StudentNeeds } from '@/lib/hardware-shipping'
 import { inputCls, labelCls } from './DeviceForm'
 
 const deviceLabel = (d: HardwareDevice) => [d.asset_tag, d.make_model, d.model_year].filter(Boolean).join(' · ')
 
 /**
  * Ship a box to a student: choose the in-stock device(s) going in it (and/or ones already
- * loaned to them), the carrier and the Pirate Ship tracking number. Loans what needs
+ * loaned to them), the carrier and the tracking number (an arrival date for Amazon). Loans what needs
  * loaning and tells the student.
  */
 export default function ShipForm({
@@ -49,6 +49,7 @@ export default function ShipForm({
   const [held, setHeld] = useState<Set<string>>(new Set())
   const [carrier, setCarrier] = useState<Carrier>('usps')
   const [tracking, setTracking] = useState('')
+  const [arrivingBy, setArrivingBy] = useState('')
   const [shippedOn, setShippedOn] = useState(today)
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
@@ -69,6 +70,7 @@ export default function ShipForm({
       carrier,
       trackingNumber: tracking,
       shippedOn,
+      arrivingBy,
       notes,
     })
     setBusy(false)
@@ -126,24 +128,31 @@ export default function ShipForm({
             {CARRIERS.map(c => <option key={c} value={c}>{CARRIER_LABELS[c]}</option>)}
           </select>
         </label>
-        <label className={`${labelCls} sm:col-span-2`}>
-          Tracking number
-          <input className={`${inputCls} mt-1 font-mono`} value={tracking} onChange={e => setTracking(e.target.value)} placeholder="From Pirate Ship" required />
-        </label>
+        {usesArrivalDate(carrier) ? (
+          <label className={`${labelCls} sm:col-span-2`}>
+            Arriving by (optional)
+            <input type="date" className={`${inputCls} mt-1`} value={arrivingBy} min={shippedOn} onChange={e => setArrivingBy(e.target.value)} />
+          </label>
+        ) : (
+          <label className={`${labelCls} sm:col-span-2`}>
+            Tracking number
+            <input className={`${inputCls} mt-1 font-mono`} value={tracking} onChange={e => setTracking(e.target.value)} placeholder="From Pirate Ship" required />
+          </label>
+        )}
         <label className={labelCls}>
           Shipped on
           <input type="date" className={`${inputCls} mt-1`} value={shippedOn} onChange={e => setShippedOn(e.target.value)} required />
         </label>
         <label className={`${labelCls} sm:col-span-2`}>
           Note (optional)
-          <input className={`${inputCls} mt-1`} value={notes} onChange={e => setNotes(e.target.value)} placeholder="e.g. charger included" />
+          <input className={`${inputCls} mt-1`} value={notes} onChange={e => setNotes(e.target.value)} placeholder={usesArrivalDate(carrier) ? 'e.g. Amazon order number (students don’t see this)' : 'e.g. charger included'} />
         </label>
       </div>
 
-      <p className="text-xs text-muted-text">The student gets a bell, a Slack DM and an email with the tracking number.</p>
+      <p className="text-xs text-muted-text">The student gets a bell, a Slack DM and an email{usesArrivalDate(carrier) ? ` saying it’s coming from ${CARRIER_LABELS[carrier]}${arrivingBy ? ' and when it should arrive' : ''}` : ' with the tracking number'}.</p>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={busy || (chosen.length === 0 && held.size === 0) || !tracking.trim()} className="bg-teal-primary text-white text-sm font-semibold px-4 py-2 rounded-full hover:opacity-90 disabled:opacity-60">
+        <button type="submit" disabled={busy || (chosen.length === 0 && held.size === 0) || (!tracking.trim() && !usesArrivalDate(carrier))} className="bg-teal-primary text-white text-sm font-semibold px-4 py-2 rounded-full hover:opacity-90 disabled:opacity-60">
           {busy ? 'Saving…' : 'Mark shipped'}
         </button>
         <button type="button" onClick={onCancel} className="text-sm font-semibold px-4 py-2 rounded-full border border-border text-dark-text hover:bg-border/20">

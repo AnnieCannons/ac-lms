@@ -2,7 +2,7 @@
 // box by box (no database access). See _plans/hardware-class-shipments.md.
 
 import { KIND_LABELS, serialKey, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
-import { CARRIER_LABELS, kindList, trackingUrl, type Carrier, type StudentNeeds, type WifiChoice } from '@/lib/hardware-shipping'
+import { kindList, shipmentLabel, trackingUrl, type ShipmentTracking, type StudentNeeds, type WifiChoice } from '@/lib/hardware-shipping'
 
 export const DEFAULT_HOTSPOT_VENDOR = 'Mission Telecom'
 
@@ -235,12 +235,12 @@ export const TRACKING_LIST_COLUMNS = ['Name', 'Email address', 'Laptop tracking'
 export function trackingList(rows: {
   name: string
   email: string
-  boxes: { kinds: DeviceKind[]; shipment: { carrier: Carrier; tracking_number: string } | null }[]
+  boxes: { kinds: DeviceKind[]; shipment: ShipmentTracking | null }[]
 }[]): string[][] {
   return rows.map(({ name, email, boxes }) => {
     const tracking = (kind: DeviceKind) => {
       const shipment = boxes.find(b => b.kinds.includes(kind))?.shipment
-      return shipment ? `${CARRIER_LABELS[shipment.carrier]} ${shipment.tracking_number}` : ''
+      return shipment ? shipmentLabel(shipment) : ''
     }
     return [name, email, tracking('laptop'), tracking('hotspot'), tracking('booster')]
   })
@@ -261,7 +261,7 @@ export function toCsv(table: string[][]): string {
   return table.map(row => row.map(c => `"${safeCell(c).replace(/"/g, '""')}"`).join(',')).join('\r\n')
 }
 
-export const TRACKING_EMAIL_SUBJECT = 'Your AnnieCannons tracking numbers'
+export const TRACKING_EMAIL_SUBJECT = 'Your AnnieCannons equipment is on the way'
 
 /**
  * Plain text to paste into an email, one entry per box ("Laptop and hotspot: USPS 9400…") with
@@ -269,15 +269,16 @@ export const TRACKING_EMAIL_SUBJECT = 'Your AnnieCannons tracking numbers'
  */
 export function trackingEmail(name: string | null, boxes: {
   kinds: DeviceKind[]
-  shipment: { carrier: Carrier; tracking_number: string } | null
+  shipment: ShipmentTracking | null
 }[]): string | null {
   const entries = boxes.flatMap(({ kinds, shipment }) => {
     if (!shipment) return []
     const what = kindList(kinds)
     const link = trackingUrl(shipment.carrier, shipment.tracking_number)
-    return [`${what[0].toUpperCase()}${what.slice(1)}: ${CARRIER_LABELS[shipment.carrier]} ${shipment.tracking_number}${link ? `\n${link}` : ''}`]
+    return [`${what[0].toUpperCase()}${what.slice(1)}: ${shipmentLabel(shipment)}${link ? `\n${link}` : ''}`]
   })
   if (entries.length === 0) return null
+  const anyNumber = boxes.some(b => b.shipment?.tracking_number)
   const first = name?.trim().split(/\s+/)[0]
-  return [`Hi${first ? ` ${first}` : ''},`, 'Here are your device tracking numbers:', ...entries].join('\n\n')
+  return [`Hi${first ? ` ${first}` : ''},`, anyNumber ? 'Here are your device tracking numbers:' : 'Your equipment is on the way:', ...entries].join('\n\n')
 }
