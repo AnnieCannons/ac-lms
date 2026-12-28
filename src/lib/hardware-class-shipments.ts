@@ -2,7 +2,7 @@
 // box by box (no database access). See _plans/hardware-class-shipments.md.
 
 import { KIND_LABELS, serialKey, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
-import type { StudentNeeds, WifiChoice } from '@/lib/hardware-shipping'
+import { CARRIER_LABELS, kindList, trackingUrl, type Carrier, type StudentNeeds, type WifiChoice } from '@/lib/hardware-shipping'
 
 export const DEFAULT_HOTSPOT_VENDOR = 'Mission Telecom'
 
@@ -221,4 +221,63 @@ export function repeatedTracking(numbers: string[]): string[] {
     seen.add(n)
   }
   return [...twice]
+}
+
+// ── Tracking list (for emailing students) ────────────────────────────────────
+
+export const TRACKING_LIST_COLUMNS = ['Name', 'Email address', 'Laptop tracking', 'Hotspot tracking', 'Booster tracking'] as const
+
+/**
+ * One row per student, blank where nothing has shipped. The carrier goes in front of the
+ * number ("USPS 9400…"): it's useful in an email, and it stops spreadsheets rounding a long
+ * all-digit tracking number.
+ */
+export function trackingList(rows: {
+  name: string
+  email: string
+  boxes: { kinds: DeviceKind[]; shipment: { carrier: Carrier; tracking_number: string } | null }[]
+}[]): string[][] {
+  return rows.map(({ name, email, boxes }) => {
+    const tracking = (kind: DeviceKind) => {
+      const shipment = boxes.find(b => b.kinds.includes(kind))?.shipment
+      return shipment ? `${CARRIER_LABELS[shipment.carrier]} ${shipment.tracking_number}` : ''
+    }
+    return [name, email, tracking('laptop'), tracking('hotspot'), tracking('booster')]
+  })
+}
+
+/** One line, and never read as a formula by a spreadsheet (names are typed by students). */
+function safeCell(value: string): string {
+  const clean = value.replace(/[\t\r\n]+/g, ' ').trim()
+  return /^[=+\-@]/.test(clean) ? `'${clean}` : clean
+}
+
+/** Tab-separated, which pastes into spreadsheet columns. */
+export function toTsv(table: string[][]): string {
+  return table.map(row => row.map(safeCell).join('\t')).join('\n')
+}
+
+export function toCsv(table: string[][]): string {
+  return table.map(row => row.map(c => `"${safeCell(c).replace(/"/g, '""')}"`).join(',')).join('\r\n')
+}
+
+export const TRACKING_EMAIL_SUBJECT = 'Your AnnieCannons tracking numbers'
+
+/**
+ * Plain text to paste into an email, one entry per box ("Laptop and hotspot: USPS 9400…") with
+ * its tracking link. Null until something has shipped.
+ */
+export function trackingEmail(name: string | null, boxes: {
+  kinds: DeviceKind[]
+  shipment: { carrier: Carrier; tracking_number: string } | null
+}[]): string | null {
+  const entries = boxes.flatMap(({ kinds, shipment }) => {
+    if (!shipment) return []
+    const what = kindList(kinds)
+    const link = trackingUrl(shipment.carrier, shipment.tracking_number)
+    return [`${what[0].toUpperCase()}${what.slice(1)}: ${CARRIER_LABELS[shipment.carrier]} ${shipment.tracking_number}${link ? `\n${link}` : ''}`]
+  })
+  if (entries.length === 0) return null
+  const first = name?.trim().split(/\s+/)[0]
+  return [`Hi${first ? ` ${first}` : ''},`, 'Here are your device tracking numbers:', ...entries].join('\n\n')
 }

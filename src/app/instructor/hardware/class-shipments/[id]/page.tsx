@@ -55,6 +55,7 @@ export default async function ClassShipmentPage({ params }: { params: Promise<{ 
             <Link href={`${base}/tracking`} className={`text-sm font-semibold px-5 py-2 rounded-full ${first ? 'border border-border text-dark-text hover:bg-border/20' : 'bg-teal-primary text-white hover:opacity-90'}`}>Add tracking numbers</Link>
           )}
           <Link href={`${base}/packing-list`} className="text-sm font-semibold px-5 py-2 rounded-full border border-border text-dark-text hover:bg-border/20">Print packing list</Link>
+          {anyShipped && <Link href={`/instructor/hardware/tracking-numbers?shipment=${id}`} className="text-sm font-semibold px-5 py-2 rounded-full border border-border text-dark-text hover:bg-border/20">Copy tracking numbers</Link>}
         </div>
 
         {stock.length > 0 && (

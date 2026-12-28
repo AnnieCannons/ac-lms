@@ -68,6 +68,7 @@ const GROUPS: { title: string; items: DocAccordionItem[] }[] = [
             <DocStep number={2}><strong>Assign equipment.</strong> For each student, type or scan the laptop&apos;s tag or serial number, and say whether we or the vendor are shipping their hotspot or booster. Their wifi choice comes from their equipment page; change it there if it&apos;s wrong. Click <strong>Save and next</strong>. You can stop and come back any time.</DocStep>
             <DocStep number={3}><strong>Review and pack.</strong> See what&apos;s missing and print the packing list.</DocStep>
             <DocStep number={4}><strong>Add tracking.</strong> Enter the tracking numbers and click <strong>Mark shipped</strong>. Only then are students told. Vendor items wait here until you have their tracking number (and a hotspot&apos;s IMEI or phone number).</DocStep>
+            <DocTip>Emailing students their tracking numbers? Open <strong>Tracking numbers</strong> in the Hardware menu to copy or download names and email addresses with laptop, hotspot and booster tracking, or click <strong>Write email</strong> next to a student for a message to paste into Gmail.</DocTip>
             <DocNote>Laptops you pick are set aside for that student, so nobody else can loan or ship them. You can start before the new inventory is in: add the purchase, then carry on.</DocNote>
           </>
         ),
