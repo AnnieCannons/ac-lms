@@ -13,5 +13,5 @@ A walkthrough for sending a whole class their laptops and wifi devices. Built 20
 ## How it works
 - Rules: `src/lib/hardware-class-shipments.ts`. Loaders: `hardware-class-shipments-server.ts`. Actions: `hardware-class-shipment-actions.ts`.
 - Reserved = picked on a row whose box hasn't shipped. The device stays `in_stock`; loan, ship and replacement actions refuse it for anyone else.
-- The wifi choice saves to `hardware_student_needs`, so other pages agree.
+- The wifi choice is read-only here. It comes from `hardware_student_needs` (or a waitlisted hotspot/booster) and is changed on the student's equipment page or the onboarding page. If it changes after staff went through the student, the row is flagged.
 - Shipping uses `shipToStudent`. Retrying a box links the one already recorded instead of sending twice.

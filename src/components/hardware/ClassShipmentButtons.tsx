@@ -44,7 +44,7 @@ export function RemoveStudentButton({ lineId, name }: { lineId: string; name: st
 export function CancelShipmentButton({ classShipmentId }: { classShipmentId: string }) {
   const router = useRouter()
   async function cancel() {
-    if (!window.confirm('Cancel this class shipment? The choices you made here are deleted and the equipment becomes available again. Wifi choices stay on each student.')) return
+    if (!window.confirm('Cancel this class shipment? The choices you made here are deleted and the equipment becomes available again.')) return
     const res = await deleteClassShipment(classShipmentId)
     if (!res.ok) { window.alert(res.error); router.refresh(); return }
     router.push('/instructor/hardware/class-shipments')

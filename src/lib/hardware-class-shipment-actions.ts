@@ -3,17 +3,18 @@
 import { createServiceSupabaseClient } from '@/lib/supabase/server'
 import { getHardwareActor } from '@/lib/hardware-access'
 import { createHardwareDevice } from '@/lib/hardware-actions'
-import { setStudentNeeds, shipToStudent } from '@/lib/hardware-shipping-actions'
+import { shipToStudent } from '@/lib/hardware-shipping-actions'
 import { DEVICE_COLUMNS, reservedForSomeoneElse } from '@/lib/hardware-server'
 import { loadOpenLineStudents, loadUnfinishedStudents, type OpenShipment } from '@/lib/hardware-class-shipments-server'
 import { loadCohortEquipment, needsFor } from '@/lib/onboarding-server'
 import { blankToNull, emptyDeviceInput, KIND_LABELS, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
-import { isWifiChoice, validateShipInput, type Carrier } from '@/lib/hardware-shipping'
+import { validateShipInput, type Carrier } from '@/lib/hardware-shipping'
 import {
   LINE_COLUMNS,
   boxesFor,
   boxIssues,
   boxNotes,
+  currentWifi,
   sendsLaptop,
   wifiKindToSend,
   type BoxKey,
@@ -145,7 +146,6 @@ async function checkDevice(admin: Admin, id: string, kind: DeviceKind, studentId
 export async function saveClassShipmentLine(lineId: string, input: LineInput): Promise<Result> {
   const userId = await requireStaff()
   if (!userId) return NOT_AUTHORIZED
-  if (!isWifiChoice(input.wifi)) return { ok: false, error: 'Choose a wifi option.' }
   const admin = createServiceSupabaseClient()
   const line = await loadLine(admin, lineId)
   if (!line) return { ok: false, error: 'That student isn’t in this shipment any more.' }
@@ -163,7 +163,9 @@ export async function saveClassShipmentLine(lineId: string, input: LineInput): P
     const equipment = await loadCohortEquipment(admin, [line.student_id])
     const held = (equipment.held.get(line.student_id) ?? [])
       .filter(d => d.id !== line.wifi_device_id && d.status !== 'awaiting_return').map(d => d.kind)
-    const kind = wifiKindToSend(input.wifi, held)
+    // Wifi is chosen on the student's record; here staff only say how it ships
+    const choice = currentWifi(needsFor(equipment.needs, line.student_id), [...(equipment.waiting.get(line.student_id)?.keys() ?? [])])
+    const kind = wifiKindToSend(choice, held)
     const vendor = kind !== 'none' && input.wifiSource === 'vendor'
     if (vendor && !input.wifiVendor.trim()) return { ok: false, error: 'Enter the vendor shipping it.' }
     // A vendor device added on an earlier try stays with this row
@@ -184,14 +186,7 @@ export async function saveClassShipmentLine(lineId: string, input: LineInput): P
   }
   const { error } = await admin.from('hardware_class_shipment_students').update(change).eq('id', lineId)
   if (error?.code === '23505') return { ok: false, error: 'That device was just picked for another student. Choose another.' }
-  if (error) return { ok: false, error: error.message }
-
-  // The student's wifi choice lives in one place, so the onboarding and hardware pages agree.
-  if (!line.wifi_shipment_id) {
-    const res = await setStudentNeeds(line.student_id, { wifi: input.wifi })
-    if (!res.ok) return res
-  }
-  return { ok: true }
+  return error ? { ok: false, error: error.message } : { ok: true }
 }
 
 export type ShipBoxInput = {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  boxesFor, boxNotes, lineIsOpen, lineState, matchScan, repeatedTracking, sendsLaptop, startingWifi, stockCheck, wifiChoiceMoved, wifiKindToSend,
+  boxesFor, boxNotes, lineIsOpen, lineState, matchScan, repeatedTracking, sendsLaptop, currentWifi, stockCheck, wifiChoiceMoved, wifiKindToSend,
   type ClassShipmentLine, type LineDevice,
 } from '@/lib/hardware-class-shipments'
 
@@ -58,13 +58,15 @@ describe('starting choices', () => {
     expect(wifiKindToSend('comcast_now', [])).toBe('none')
   })
   it('uses the waitlist when no wifi was chosen', () => {
-    expect(startingWifi({ laptop: 'needs', wifi: 'none' }, ['laptop', 'booster'])).toBe('booster')
-    expect(startingWifi({ laptop: 'needs', wifi: 'comcast_now' }, ['booster'])).toBe('comcast_now')
+    expect(currentWifi({ laptop: 'needs', wifi: 'none' }, ['laptop', 'booster'])).toBe('booster')
+    expect(currentWifi({ laptop: 'needs', wifi: 'comcast_now' }, ['booster'])).toBe('comcast_now')
   })
   it('notices a wifi choice changed elsewhere', () => {
-    expect(wifiChoiceMoved(line({ wifi_kind: 'hotspot' }), { laptop: 'needs', wifi: 'none' }, [])).toBe(true)
-    expect(wifiChoiceMoved(line(), { laptop: 'needs', wifi: 'hotspot' }, [])).toBe(true)
-    expect(wifiChoiceMoved(line(), { laptop: 'needs', wifi: 'hotspot' }, ['hotspot'])).toBe(false)
+    expect(wifiChoiceMoved(line({ wifi_kind: 'hotspot' }), 'none', [])).toBe(true)
+    expect(wifiChoiceMoved(line({ wifi_kind: 'hotspot' }), 'hotspot', [])).toBe(false)
+    expect(wifiChoiceMoved(line(), 'hotspot', [])).toBe(true)
+    expect(wifiChoiceMoved(line(), 'hotspot', ['hotspot'])).toBe(false)
+    expect(wifiChoiceMoved(line(), 'comcast_now', [])).toBe(false)
   })
 })
 

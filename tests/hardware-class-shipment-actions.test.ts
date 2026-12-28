@@ -3,17 +3,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/lib/supabase/server', () => ({ createServiceSupabaseClient: vi.fn(), createServerSupabaseClient: vi.fn() }))
 vi.mock('@/lib/hardware-access', () => ({ getHardwareActor: vi.fn() }))
 vi.mock('@/lib/hardware-actions', () => ({ createHardwareDevice: vi.fn() }))
-vi.mock('@/lib/hardware-shipping-actions', () => ({ shipToStudent: vi.fn(), setStudentNeeds: vi.fn(async () => ({ ok: true })) }))
+vi.mock('@/lib/hardware-shipping-actions', () => ({ shipToStudent: vi.fn() }))
+const needs = vi.hoisted(() => ({ wifi: 'none' }))
 vi.mock('@/lib/onboarding-server', () => ({
   loadCohortEquipment: vi.fn(async () => ({ needs: new Map(), held: new Map(), waiting: new Map(), shipments: new Map(), plans: new Map() })),
   loadCohorts: vi.fn(async () => [{ id: 'er', name: 'Enrollment Readiness', start_date: null, end_date: null }]),
-  needsFor: () => ({ laptop: 'needs', wifi: 'none' }),
+  needsFor: () => ({ laptop: 'needs', wifi: needs.wifi }),
 }))
 
 import { addToClassShipment, createClassShipment, deleteClassShipment, removeFromClassShipment, saveClassShipmentLine, shipClassBox } from '@/lib/hardware-class-shipment-actions'
 import { getHardwareActor } from '@/lib/hardware-access'
 import { createHardwareDevice } from '@/lib/hardware-actions'
-import { setStudentNeeds, shipToStudent } from '@/lib/hardware-shipping-actions'
+import { shipToStudent } from '@/lib/hardware-shipping-actions'
 import { createServiceSupabaseClient } from '@/lib/supabase/server'
 import type { LineInput } from '@/lib/hardware-class-shipments'
 
@@ -48,7 +49,7 @@ const line = {
   wifi_source: 'us', wifi_vendor: null, wifi_device_id: null, wifi_separate_box: false, notes: null, laptop_shipment_id: null, wifi_shipment_id: null, created_at: '2026-12-28T00:00:00Z',
 }
 const laptop = { id: 'lap', kind: 'laptop', asset_tag: 'LAP-001', status: 'in_stock', current_holder_id: null }
-const input: LineInput = { sendLaptop: true, laptopDeviceId: 'lap', chargerIncluded: true, wifi: 'none', wifiSource: 'us', wifiVendor: '', wifiDeviceId: null, wifiSeparateBox: false, notes: '' }
+const input: LineInput = { sendLaptop: true, laptopDeviceId: 'lap', chargerIncluded: true, wifiSource: 'us', wifiVendor: '', wifiDeviceId: null, wifiSeparateBox: false, notes: '' }
 const box = { carrier: 'usps' as const, trackingNumber: '9400', shippedOn: '2026-12-28' }
 
 /** Answers for one saved line and a list of devices. */
@@ -62,6 +63,7 @@ const world = (l: object, devices: object[] = [laptop], extra: (t: string, ops: 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  needs.wifi = 'none'
   vi.mocked(getHardwareActor).mockResolvedValue({ userId: 'me', name: 'Me', role: 'staff', canManage: true })
   vi.mocked(shipToStudent).mockResolvedValue({ ok: true, shipmentId: 'b1' })
 })
@@ -109,11 +111,12 @@ describe('starting and cancelling', () => {
 })
 
 describe('saving a student', () => {
-  it('saves a vendor hotspot without a device and updates their wifi choice', async () => {
+  it('takes wifi from the student’s record and saves a vendor hotspot without a device', async () => {
+    needs.wifi = 'hotspot'
     const writes = db(world(line))
-    expect(await saveClassShipmentLine('l1', { ...input, wifi: 'hotspot', wifiSource: 'vendor', wifiVendor: 'Mission Telecom' })).toEqual({ ok: true })
+    expect(await saveClassShipmentLine('l1', { ...input, wifiSource: 'vendor', wifiVendor: 'Mission Telecom' })).toEqual({ ok: true })
     expect(writes[0].row).toMatchObject({ laptop_device_id: 'lap', wifi_kind: 'hotspot', wifi_source: 'vendor', wifi_vendor: 'Mission Telecom', wifi_device_id: null })
-    expect(setStudentNeeds).toHaveBeenCalledWith('st', { wifi: 'hotspot' })
+    expect(writes.map(w => w.table)).toEqual([LINES])
   })
   it('refuses a laptop set aside for someone else', async () => {
     const writes = db(world(line, [laptop], (table, ops) => table === LINES && has(ops, 'not')

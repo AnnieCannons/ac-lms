@@ -110,12 +110,10 @@ export function boxIssues(line: Parts & { student_id: string }, box: Box, device
   return issues
 }
 
-/** The wifi choice was changed somewhere else after staff went through this student. */
-export function wifiChoiceMoved(line: Parts, needs: StudentNeeds, heldKinds: DeviceKind[]): boolean {
+/** The student's wifi choice changed after staff went through them here. */
+export function wifiChoiceMoved(line: Parts, choice: WifiChoice, heldKinds: DeviceKind[]): boolean {
   if (line.wifi_kind === null || line.wifi_shipment_id) return false
-  const wifi = wifiDevice(line)
-  if (wifi) return needs.wifi !== wifi
-  return (needs.wifi === 'hotspot' || needs.wifi === 'booster') && !heldKinds.includes(needs.wifi)
+  return line.wifi_kind !== wifiKindToSend(choice, heldKinds)
 }
 
 export type LineState = 'to_do' | 'missing' | 'ready' | 'waiting_vendor' | 'shipped' | 'nothing'
@@ -132,7 +130,7 @@ export function lineState(line: Parts & { student_id: string }, devices: Map<str
   if (line.wifi_kind === null) return { state: 'to_do', issues: [] }
   const boxes = boxesFor(line)
   const issues = boxes.flatMap(b => boxIssues(line, b, devices))
-  if (choiceMoved) issues.push('Their wifi choice changed since. Check it.')
+  if (choiceMoved) issues.push('Their wifi choice changed. Open and save them again.')
   if (issues.length) return { state: 'missing', issues }
   if (boxes.length === 0) return { state: 'nothing', issues: [] }
   const open = boxes.filter(b => !b.shipmentId)
@@ -145,8 +143,8 @@ export function sendsLaptop(needs: StudentNeeds, heldKinds: DeviceKind[]): boole
   return needs.laptop === 'needs' && !heldKinds.includes('laptop')
 }
 
-/** The wifi choice to show first: their saved choice, else a device they're waitlisted for. */
-export function startingWifi(needs: StudentNeeds, waitingKinds: DeviceKind[]): WifiChoice {
+/** What they need for wifi: their saved choice, else a device they're waitlisted for. */
+export function currentWifi(needs: StudentNeeds, waitingKinds: DeviceKind[]): WifiChoice {
   if (needs.wifi !== 'none') return needs.wifi
   if (waitingKinds.includes('hotspot')) return 'hotspot'
   if (waitingKinds.includes('booster')) return 'booster'
@@ -197,7 +195,6 @@ export type LineInput = {
   sendLaptop: boolean
   laptopDeviceId: string | null
   chargerIncluded: boolean
-  wifi: WifiChoice
   wifiSource: WifiSource
   wifiVendor: string
   wifiDeviceId: string | null

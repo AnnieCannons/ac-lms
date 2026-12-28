@@ -10,7 +10,7 @@ import {
   boxIssues,
   lineIsOpen,
   lineState,
-  startingWifi,
+  currentWifi,
   wifiChoiceMoved,
   wifiKindToSend,
   type Box,
@@ -33,7 +33,7 @@ export type ClassShipmentRow = {
   /** What they already have, not counting anything in this shipment */
   held: HardwareDevice[]
   heldKinds: DeviceKind[]
-  /** The wifi choice to show first */
+  /** Their wifi choice, from their record (or what already shipped) */
   wifi: WifiChoice
   expectedWifi: WifiKind
   state: LineState
@@ -79,10 +79,8 @@ export async function loadClassShipment(admin: Admin, id: string): Promise<Class
       .filter(d => d.id !== line.laptop_device_id && d.id !== line.wifi_device_id && d.status !== 'awaiting_return')
     const heldKinds = [...new Set(held.map(d => d.kind))]
     const waiting = [...(equipment.waiting.get(line.student_id)?.keys() ?? [])]
-    const wifi: WifiChoice = line.wifi_kind === 'hotspot' || line.wifi_kind === 'booster'
-      ? line.wifi_kind
-      : line.wifi_kind === null ? startingWifi(needs, waiting) : needs.wifi
-    const { state, issues } = lineState(line, devices, wifiChoiceMoved(line, needs, heldKinds))
+    const wifi: WifiChoice = line.wifi_shipment_id && line.wifi_kind && line.wifi_kind !== 'none' ? line.wifi_kind : currentWifi(needs, waiting)
+    const { state, issues } = lineState(line, devices, wifiChoiceMoved(line, wifi, heldKinds))
     return {
       line, student, needs, held, heldKinds, wifi, state, issues,
       expectedWifi: wifiKindToSend(wifi, heldKinds),

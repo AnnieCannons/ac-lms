@@ -5,16 +5,17 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { saveClassShipmentLine } from '@/lib/hardware-class-shipment-actions'
 import { KIND_LABELS, type DeviceKind, type HardwareDevice } from '@/lib/hardware'
-import { WIFI_CHOICES, WIFI_LABELS, type WifiChoice } from '@/lib/hardware-shipping'
+import { WIFI_LABELS, type WifiChoice } from '@/lib/hardware-shipping'
 import { DEFAULT_HOTSPOT_VENDOR, wifiKindToSend, type ClassShipmentLine, type WifiSource } from '@/lib/hardware-class-shipments'
 import DevicePicker from './DevicePicker'
 import Card from './Card'
 import { inputCls, labelCls } from './DeviceForm'
 
 /** One student's screen in the walkthrough: laptop, wifi and a note. */
-export default function AssignEquipmentForm({ line, studentId, wifi: startWifi, heldKinds, devices, nextHref, overviewHref }: {
+export default function AssignEquipmentForm({ line, studentId, wifi, heldKinds, devices, nextHref, overviewHref }: {
   line: ClassShipmentLine
   studentId: string
+  /** From the student's record; changed there, not here */
   wifi: WifiChoice
   heldKinds: DeviceKind[]
   /** Free in-stock devices, plus the ones already picked here */
@@ -28,24 +29,16 @@ export default function AssignEquipmentForm({ line, studentId, wifi: startWifi, 
   const [sendLaptop, setSendLaptop] = useState(line.send_laptop)
   const [laptop, setLaptop] = useState(line.laptop_device_id)
   const [charger, setCharger] = useState(line.charger_included)
-  const [wifi, setWifi] = useState<WifiChoice>(startWifi)
+  const sending = wifiShipped ? 'none' : wifiKindToSend(wifi, heldKinds)
   const [source, setSource] = useState<WifiSource>(line.wifi_source)
-  const [vendor, setVendor] = useState(line.wifi_vendor ?? (startWifi === 'hotspot' ? DEFAULT_HOTSPOT_VENDOR : ''))
-  const [wifiDevice, setWifiDevice] = useState(line.wifi_source === 'us' ? line.wifi_device_id : null)
+  const [vendor, setVendor] = useState(line.wifi_vendor ?? (wifi === 'hotspot' ? DEFAULT_HOTSPOT_VENDOR : ''))
+  const [wifiDevice, setWifiDevice] = useState(line.wifi_source === 'us' && line.wifi_kind === sending ? line.wifi_device_id : null)
   const [separate, setSeparate] = useState(line.wifi_separate_box)
   const [notes, setNotes] = useState(line.notes ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const sending = wifiShipped ? 'none' : wifiKindToSend(wifi, heldKinds)
   const ofKind = (kind: DeviceKind) => devices.filter(d => d.kind === kind)
-
-  function chooseWifi(next: WifiChoice) {
-    setWifi(next)
-    setWifiDevice(null)
-    if (next === 'hotspot' && !vendor) setVendor(DEFAULT_HOTSPOT_VENDOR)
-    if (next === 'booster' && vendor === DEFAULT_HOTSPOT_VENDOR) setVendor('')
-  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -53,7 +46,7 @@ export default function AssignEquipmentForm({ line, studentId, wifi: startWifi, 
     setError(null)
     const res = await saveClassShipmentLine(line.id, {
       sendLaptop, laptopDeviceId: laptop, chargerIncluded: charger,
-      wifi, wifiSource: source, wifiVendor: vendor, wifiDeviceId: wifiDevice, wifiSeparateBox: separate, notes,
+      wifiSource: source, wifiVendor: vendor, wifiDeviceId: wifiDevice, wifiSeparateBox: separate, notes,
     })
     if (!res.ok) { setBusy(false); setError(res.error); router.refresh(); return }
     router.push(nextHref ?? overviewHref)
@@ -86,17 +79,10 @@ export default function AssignEquipmentForm({ line, studentId, wifi: startWifi, 
       <Card title="Wifi">
         {wifiShipped ? <p className="text-sm text-muted-text">{WIFI_LABELS[wifi]} already shipped.</p> : (
           <div className="flex flex-col gap-4">
-            <fieldset>
-              <legend className={labelCls}>What do they need?</legend>
-              <div className="flex flex-wrap gap-4 mt-2">
-                {WIFI_CHOICES.map(w => (
-                  <label key={w} className={radio}>
-                    <input type="radio" name="wifi" checked={wifi === w} onChange={() => chooseWifi(w)} />
-                    {WIFI_LABELS[w]}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
+              <span className="font-semibold text-dark-text">{wifi === 'none' ? 'No wifi equipment needed' : WIFI_LABELS[wifi]}</span>
+              <Link href={`/instructor/hardware/students/${studentId}`} className="text-xs font-semibold text-teal-primary hover:underline">Change on their equipment page</Link>
+            </div>
             {wifi === 'comcast_now' && (
               <p className="text-sm text-muted-text">
                 Nothing to ship. Record the plan on <Link href={`/instructor/hardware/students/${studentId}`} className="font-semibold text-teal-primary hover:underline">their equipment page</Link>.
