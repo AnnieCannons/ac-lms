@@ -62,4 +62,15 @@ describe('setCourseCompleted', () => {
     expect(await setCourseCompleted('c1', 's1', false)).toEqual({ ok: true })
     expect(log.some(([m]) => m === 'delete')).toBe(true)
   })
+
+  it('undoing takes them out of the class shipment, but only if nothing shipped', async () => {
+    signedInAs('admin')
+    const log = serviceWith({ data: [{ id: 'cs' }], error: null })
+    expect(await setCourseCompleted('c1', 's1', false)).toEqual({ ok: true })
+    const after = log.slice(log.findIndex(([m, a]) => m === 'from' && a[0] === 'hardware_class_shipment_students'))
+    expect(after).toEqual([
+      ['from', ['hardware_class_shipment_students']], ['delete', []], ['in', ['class_shipment_id', ['cs']]],
+      ['eq', ['student_id', 's1']], ['is', ['laptop_shipment_id', null]], ['is', ['wifi_shipment_id', null]],
+    ])
+  })
 })

@@ -2,13 +2,14 @@ import Link from 'next/link'
 import InstructorTopNav, { type Breadcrumb } from '@/components/ui/InstructorTopNav'
 import type { HardwareViewer } from '@/lib/hardware-access'
 
-export type HardwareSection = 'devices' | 'students' | 'attention' | 'waitlist' | 'checkin' | 'receive' | 'guide'
+export type HardwareSection = 'devices' | 'students' | 'attention' | 'waitlist' | 'class-shipments' | 'checkin' | 'receive' | 'guide'
 
 const SECTIONS: { key: HardwareSection; label: string; href: string; manageOnly?: boolean }[] = [
   { key: 'devices', label: 'Devices', href: '/instructor/hardware' },
   { key: 'students', label: 'Students', href: '/instructor/hardware?tab=students' },
   { key: 'attention', label: 'Needs attention', href: '/instructor/hardware?tab=attention' },
   { key: 'waitlist', label: 'Waitlist', href: '/instructor/hardware?tab=waitlist', manageOnly: true },
+  { key: 'class-shipments', label: 'Class shipments', href: '/instructor/hardware/class-shipments', manageOnly: true },
   { key: 'checkin', label: 'Check-in', href: '/instructor/hardware/check-in', manageOnly: true },
   { key: 'receive', label: 'Mark received', href: '/instructor/hardware/receive' },
   { key: 'guide', label: 'How do I…?', href: '/instructor/hardware/guide' },

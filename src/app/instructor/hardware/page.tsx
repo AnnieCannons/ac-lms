@@ -5,6 +5,7 @@ import { loadCurrentCourses, loadDevices, loadHolders, loadHotspotPlans, loadOpe
 import { loadNeeds, loadCohortStudents, needsFor } from '@/lib/onboarding-server'
 import { CARRIER_LABELS, INTERNET_SOON_DAYS, SHIPMENT_CHECK_DAYS, trackingUrl } from '@/lib/hardware-shipping'
 import { daysBetween, pacificToday, RENEWAL_ALERT_DAYS, renewalState } from '@/lib/hardware-reminders'
+import { loadVendorWaits } from '@/lib/hardware-class-shipments-server'
 import { loadOpenTickets } from '@/lib/hardware-tickets-server'
 import { TICKET_STATUS_LABELS, ticketNeedsNudge } from '@/lib/hardware-tickets'
 import {
@@ -190,7 +191,7 @@ export default async function HardwarePage({
     body = <WaitlistManager entries={await loadWaitlist(admin)} />
   } else {
     const today = pacificToday()
-    const [returns, repair, prep, readyToTransfer, hotspotPlans, tickets, shipping] = await Promise.all([
+    const [returns, repair, prep, readyToTransfer, hotspotPlans, tickets, shipping, vendorWaits] = await Promise.all([
       loadOpenReturns(admin),
       loadDevices(admin, { status: 'needs_repair' }),
       loadDevices(admin, { status: 'needs_prep' }),
@@ -198,6 +199,7 @@ export default async function HardwarePage({
       loadHotspotPlans(admin),
       loadOpenTickets(admin),
       loadShippingAttention(admin, today),
+      loadVendorWaits(admin),
     ])
     const now = new Date()
     const renewals = hotspotPlans
@@ -301,6 +303,17 @@ export default async function HardwarePage({
         }),
       },
       {
+        id: 'vendor', title: 'Waiting on vendor', count: vendorWaits.length,
+        hint: 'Hotspots and boosters a vendor is shipping to a student. Add the details and tracking number when the vendor sends them.',
+        rows: vendorWaits.map(w => (
+          <li key={w.lineId} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0 text-sm">
+            <Link href={`/instructor/hardware/students/${w.student.id}`} className="min-w-0 sm:w-56 font-semibold text-dark-text hover:text-teal-primary">{w.student.name ?? w.student.email}</Link>
+            <span className="min-w-0 flex-1 text-muted-text">{KIND_LABELS[w.kind]} from {w.vendor}</span>
+            {viewer.canManage && <Link href={`/instructor/hardware/class-shipments/${w.classShipmentId}/tracking`} className="ml-auto text-xs font-semibold text-teal-primary hover:underline">Add tracking</Link>}
+          </li>
+        )),
+      },
+      {
         id: 'no-plan', title: 'Hotspots with no plan', count: noPlan.length,
         hint: 'Add each hotspot\'s plan so you get a reminder before it needs renewing.',
         rows: noPlan.map(({ device, holder }) => (
@@ -377,6 +390,11 @@ export default async function HardwarePage({
           <h1 className="text-2xl font-bold text-dark-text">{TABS[tab].title}</h1>
           <p className="text-sm text-muted-text mt-1">{TABS[tab].subtitle}</p>
         </div>
+        {tab === 'waitlist' && (
+          <Link href="/instructor/hardware/class-shipments/new" className="bg-teal-primary text-white text-sm font-semibold px-5 py-2 rounded-full hover:opacity-90 transition-opacity">
+            Start a class shipment
+          </Link>
+        )}
         {tab === 'devices' && viewer.canManage && (
           <div className="flex flex-wrap gap-2">
             <Link href="/instructor/hardware/purchases/new" className="bg-teal-primary text-white text-sm font-semibold px-5 py-2 rounded-full hover:opacity-90 transition-opacity">
@@ -384,6 +402,9 @@ export default async function HardwarePage({
             </Link>
             <Link href="/instructor/hardware/devices/new" className="text-sm font-semibold px-5 py-2 rounded-full border border-border text-dark-text hover:bg-border/20">
               + Add one device
+            </Link>
+            <Link href="/instructor/hardware/class-shipments/new" className="text-sm font-semibold px-5 py-2 rounded-full border border-border text-dark-text hover:bg-border/20">
+              Start a class shipment
             </Link>
           </div>
         )}

@@ -23,6 +23,7 @@ export default function Hardware() {
             <li><strong>Students</strong> — find a student to see or update their equipment.</li>
             <li><strong>Needs attention</strong> — everything waiting on you, with a count for each kind.</li>
             <li><strong>Waitlist</strong> — students waiting for a device.</li>
+            <li><strong>Class shipments</strong> — send a whole class their equipment, one student at a time.</li>
             <li><strong>Check-in</strong> — ask students which equipment they have.</li>
             <li><strong>Mark received</strong> — when a box arrives back.</li>
             <li><strong>How do I…?</strong> — step-by-step answers to common situations, like &ldquo;Have a new bulk purchase?&rdquo; or &ldquo;What if a student pauses or leaves the program?&rdquo;</li>
@@ -172,6 +173,19 @@ export default function Hardware() {
             Holiday Break weeks count once), #student-hardware gets a reminder to mark completions and ask for equipment
             back from anyone who left.
           </DocP>
+        </>
+      ),
+    },
+    {
+      id: 'class-shipments',
+      title: 'Sending a Whole Class Their Equipment',
+      content: (
+        <>
+            <DocStep number={1}>Go to <strong>Class shipments</strong> and click <strong>Start a class shipment</strong>. Pick the Enrollment Readiness course; everyone who finished it and is waiting for equipment is included. Students who haven&apos;t finished can&apos;t be added yet; once their work is marked Complete they join the shipment automatically.</DocStep>
+            <DocStep number={2}><strong>Assign equipment.</strong> For each student, type or scan the laptop&apos;s tag or serial number, and say whether we or the vendor are shipping their hotspot or booster. Their wifi choice comes from their equipment page; change it there if it&apos;s wrong. Click <strong>Save and next</strong>. You can stop and come back any time.</DocStep>
+            <DocStep number={3}><strong>Review and pack.</strong> See what&apos;s missing and print the packing list.</DocStep>
+            <DocStep number={4}><strong>Add tracking.</strong> Enter the tracking numbers and click <strong>Mark shipped</strong>. Only then are students told. Vendor items wait here until you have their tracking number (and a hotspot&apos;s IMEI or phone number).</DocStep>
+            <DocNote>Laptops you pick are set aside for that student, so nobody else can loan or ship them. You can start before the new inventory is in: add the purchase, then carry on.</DocNote>
         </>
       ),
     },
