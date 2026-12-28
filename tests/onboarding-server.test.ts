@@ -28,10 +28,12 @@ type Setup = {
   alreadyClaimed?: boolean
   needs?: { laptop: string; wifi: string } | null
   holding?: string[]
+  shipment?: boolean
+  lines?: object[]
 }
 
 /** A fake service client for one Enrollment Readiness course with two counted assignments. */
-function db({ prework = true, role = 'student', grades = ['complete', 'complete'], alreadyClaimed = false, needs = null, holding = [] }: Setup) {
+function db({ prework = true, role = 'student', grades = ['complete', 'complete'], alreadyClaimed = false, needs = null, holding = [], shipment = false, lines = [] }: Setup) {
   const writes: { table: string; op: string; row: unknown }[] = []
   const admin = {
     from: (table: string) => {
@@ -56,7 +58,9 @@ function db({ prework = true, role = 'student', grades = ['complete', 'complete'
         hardware_alerts_sent: alreadyClaimed ? { error: { code: '23505', message: 'duplicate' } } : { error: null },
         course_completions: { error: null },
         hardware_student_needs: { data: needs ? [{ student_id: 'st', ...needs }] : [] },
-        hardware_devices: { data: holding.map(kind => ({ kind })) },
+        hardware_devices: { data: holding.map(kind => ({ kind, current_holder_id: 'st', status: 'on_loan' })) },
+        hardware_class_shipments: { data: shipment ? [{ id: 'cs', name: 'ER 2027' }] : [] },
+        hardware_class_shipment_students: { data: lines, error: null },
         hardware_waitlist: { error: null },
         users: { data: { name: 'Jordan Rivera', email: 'jordan@example.com' } },
       }
@@ -105,6 +109,21 @@ describe('finishOnboardingIfDone', () => {
     expect(posted).toHaveLength(1)
     expect(posted[0]).toContain('Jordan Rivera')
     expect(posted[0]).toContain('finished *Enrollment Readiness (2027)* and needs a laptop and a hotspot.')
+  })
+
+  it('joins the class shipment if one was started, and says so', async () => {
+    const joined = (w: { table: string }) => w.table === 'hardware_class_shipment_students'
+    const { admin, writes } = db({ shipment: true })
+    await finishOnboardingIfDone(admin, 'er', 'st', 'staff')
+    expect(writes.find(joined)?.row).toMatchObject({ class_shipment_id: 'cs', student_id: 'st', send_laptop: true })
+    expect(posted[0]).toContain('|ER 2027> shipment.')
+
+    // No shipment yet, nothing needed, already in an unfinished one, or finished before (maybe taken out since)
+    for (const setup of [{}, { shipment: true, holding: ['laptop'] }, { shipment: true, lines: [{ wifi_kind: null }] }, { shipment: true, alreadyClaimed: true }]) {
+      const other = db(setup)
+      await finishOnboardingIfDone(other.admin, 'er', 'st', 'staff')
+      expect(other.writes.filter(joined)).toEqual([])
+    }
   })
 
   it('skips the waitlist for what they already have or don’t need', async () => {

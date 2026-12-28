@@ -30,6 +30,7 @@ import {
   type Shipment,
   type StudentNeeds,
 } from '@/lib/hardware-shipping'
+import { LINE_COLUMNS, lineIsOpen, sendsLaptop, type ClassShipmentLine } from '@/lib/hardware-class-shipments'
 import { isLive, livePostgrestFilter } from '@/lib/publish-schedule'
 
 // Server-only loaders for New Student Onboarding. Callers check access first and pass in
@@ -291,10 +292,48 @@ export async function addNeededToWaitlist(admin: Admin, studentId: string, needs
 }
 
 /**
+ * Adds a student who just finished to their course's class shipment, if one was started (the
+ * newest one). Skipped when they need nothing or are in another unfinished shipment. Called
+ * once per finish, so someone staff took out on purpose isn't put back.
+ */
+export async function joinClassShipment(admin: Admin, courseId: string, studentId: string, actorId: string | null): Promise<{ id: string; name: string } | null> {
+  const { data } = await admin.from('hardware_class_shipments').select('id, name')
+    .eq('course_id', courseId).order('created_at', { ascending: false }).limit(1)
+  const shipment = ((data ?? []) as { id: string; name: string }[])[0]
+  if (!shipment) return null
+
+  const [{ data: lines }, equipment] = await Promise.all([
+    admin.from('hardware_class_shipment_students').select(LINE_COLUMNS).eq('student_id', studentId),
+    loadCohortEquipment(admin, [studentId]),
+  ])
+  if (((lines ?? []) as ClassShipmentLine[]).some(lineIsOpen)) return null
+  const needs = needsFor(equipment.needs, studentId)
+  const held = (equipment.held.get(studentId) ?? []).filter(d => d.status !== 'awaiting_return').map(d => d.kind)
+  const wanted = [...deviceKindsNeeded(needs), ...(equipment.waiting.get(studentId)?.keys() ?? [])].filter(k => !held.includes(k))
+  if (wanted.length === 0) return null
+
+  // Already in this shipment: the unique (shipment, student) index refuses it
+  const { error } = await admin.from('hardware_class_shipment_students')
+    .insert({ class_shipment_id: shipment.id, student_id: studentId, send_laptop: sendsLaptop(needs, held), updated_by: actorId })
+  return error ? null : shipment
+}
+
+/** No longer finished: takes them out of the course's class shipments unless something shipped. */
+export async function leaveClassShipments(admin: Admin, courseId: string, studentId: string): Promise<void> {
+  const { data } = await admin.from('hardware_class_shipments').select('id').eq('course_id', courseId)
+  const ids = ((data ?? []) as { id: string }[]).map(s => s.id)
+  if (ids.length === 0) return
+  const { error } = await admin.from('hardware_class_shipment_students').delete()
+    .in('class_shipment_id', ids).eq('student_id', studentId).is('laptop_shipment_id', null).is('wifi_shipment_id', null)
+  if (error) console.error('onboarding: could not take the student out of the class shipment', error.message)
+}
+
+/**
  * Called whenever a student might just have finished an Enrollment Readiness course (an
  * assignment marked Complete, or the onboarding page loading). If every counted assignment
  * is Complete, the first call: ticks Completed for the course, adds them to the hardware
- * waitlist for what they need, and posts in #student-hardware. Returns whether they're finished.
+ * waitlist for what they need and to the class shipment if one was started, and posts in
+ * #student-hardware. Returns whether they're finished.
  *
  * `force` skips the assignment check: staff ticked Completed by hand on the Users page.
  */
@@ -324,13 +363,15 @@ export async function finishOnboardingIfDone(
   const courseName = (course as { name: string }).name
   const needs = needsFor(await loadNeeds(admin, [studentId]), studentId)
   await addNeededToWaitlist(admin, studentId, needs, `Finished ${courseName}`, actorId)
+  const shipment = await joinClassShipment(admin, courseId, studentId, actorId)
 
   const { data: student } = await admin.from('users').select('name, email').eq('id', studentId).maybeSingle()
   const person = student as { name: string | null; email: string } | null
   const name = slackEscape(person?.name ?? person?.email ?? 'A student')
   const wanted = [...deviceKindsNeeded(needs), ...(needs.wifi === 'comcast_now' ? ['comcast_now'] : [])]
   const text = `🎓 <${appUrl()}/instructor/onboarding/${courseId}/students/${studentId}|${name}> finished *${slackEscape(courseName)}*` +
-    (wanted.length ? ` and needs ${describeNeeds(wanted)}.` : '. They have their own laptop and no wifi needs, so there’s nothing to ship.')
+    (wanted.length ? ` and needs ${describeNeeds(wanted)}.` : '. They have their own laptop and no wifi needs, so there’s nothing to ship.') +
+    (shipment ? ` Added to the <${appUrl()}/instructor/hardware/class-shipments/${shipment.id}|${slackEscape(shipment.name)}> shipment.` : '')
   after(async () => {
     await slackPostMessage(hardwareChannel(), text).catch(() => false)
   })

@@ -1,7 +1,7 @@
 'use server'
 
 import { createServerSupabaseClient, createServiceSupabaseClient } from '@/lib/supabase/server'
-import { finishOnboardingIfDone, isEnrollmentReadinessCourse } from '@/lib/onboarding-server'
+import { finishOnboardingIfDone, isEnrollmentReadinessCourse, joinClassShipment, leaveClassShipments } from '@/lib/onboarding-server'
 
 type Result = { ok: true } | { ok: false; error: string }
 
@@ -22,7 +22,10 @@ export async function setCourseCompleted(courseId: string, userId: string, compl
   const admin = createServiceSupabaseClient()
   if (!completed) {
     const { error } = await admin.from('course_completions').delete().eq('course_id', courseId).eq('user_id', userId)
-    return error ? { ok: false, error: error.message } : { ok: true }
+    if (error) return { ok: false, error: error.message }
+    // Only finished students can be in a class shipment
+    await leaveClassShipments(admin, courseId, userId)
+    return { ok: true }
   }
 
   const { data: enrollment } = await admin.from('course_enrollments').select('role')
@@ -40,6 +43,8 @@ export async function setCourseCompleted(courseId: string, userId: string, compl
   try {
     if (await isEnrollmentReadinessCourse(admin, courseId)) {
       await finishOnboardingIfDone(admin, courseId, userId, editor.userId, undefined, { force: true })
+      // The finish steps run once; ticking Completed again after unticking it rejoins the shipment
+      await joinClassShipment(admin, courseId, userId, editor.userId)
     }
   } catch (e) {
     console.error('onboarding: finish on manual completion failed', e)

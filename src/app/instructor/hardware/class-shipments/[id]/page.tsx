@@ -93,6 +93,7 @@ export default async function ClassShipmentPage({ params }: { params: Promise<{ 
         )}
 
         <Card title="Students" action={<AddStudentButton classShipmentId={id} />}>
+          {shipment.course_id && <p className="text-xs text-muted-text mb-3">Students who finish Enrollment Readiness later are added here automatically if they need equipment.</p>}
           {rows.length === 0 ? <p className="text-sm text-muted-text">No students yet.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

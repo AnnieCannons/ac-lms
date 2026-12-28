@@ -107,7 +107,7 @@ export default function StartClassShipmentForm({ courses, courseId, courseName, 
       </Card>
       {notReady.length > 0 && (
         <Card title={`Not finished yet · ${notReady.length}`}>
-          <p className="text-xs text-muted-text mb-3">They can&apos;t be sent equipment until their Enrollment Readiness work is marked Complete. You can add them to this shipment after that.</p>
+          <p className="text-xs text-muted-text mb-3">They can&apos;t be sent equipment until their Enrollment Readiness work is marked Complete. They&apos;re added to this shipment automatically after that.</p>
           {list(notReady, c => courseId && (
             <Link href={`/instructor/onboarding/${courseId}/students/${c.id}`} className={textBtn}>See what&apos;s left<span className="sr-only"> for {c.name}</span></Link>
           ))}
