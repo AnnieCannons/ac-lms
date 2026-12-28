@@ -56,7 +56,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ id: s
           </Card>
         )}
         {shipped.length > 0 && (
-          <Card title={`Shipped · ${shipped.length}`}>
+          <Card title={`Shipped · ${shipped.length}`} action={<Link href={`${base}/tracking-list`} className="text-xs font-semibold text-teal-primary hover:underline">Tracking list to copy</Link>}>
             <ul className="flex flex-col gap-2 text-sm">
               {shipped.map(({ row, box, name }) => (
                 <li key={`${row.line.id}-${box.key}`} className="flex flex-wrap gap-x-3">

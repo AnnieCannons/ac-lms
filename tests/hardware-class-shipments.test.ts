@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  boxesFor, boxNotes, lineIsOpen, lineState, matchScan, repeatedTracking, sendsLaptop, currentWifi, stockCheck, wifiChoiceMoved, wifiKindToSend,
+  boxesFor, boxNotes, lineIsOpen, lineState, matchScan, repeatedTracking, sendsLaptop, currentWifi, stockCheck, toCsv, toTsv, trackingList, wifiChoiceMoved, wifiKindToSend,
   type ClassShipmentLine, type LineDevice,
 } from '@/lib/hardware-class-shipments'
 
@@ -87,4 +87,24 @@ it('matches a scanned tag or serial, including Apple’s leading S', () => {
 it('spots a tracking number used twice and writes the box note', () => {
   expect(repeatedTracking(['1Z 9', '1z9', '', ''])).toEqual(['1Z9'])
   expect(boxNotes(line({ notes: 'Blue sleeve' }), boxesFor(line())[0])).toBe('Charger included · Blue sleeve')
+})
+
+describe('tracking list', () => {
+  const usps = { carrier: 'usps' as const, tracking_number: '9400111899223344556677' }
+  const ups = { carrier: 'ups' as const, tracking_number: '1Z9' }
+  it('puts each device’s tracking in its own column, the same number when they share a box', () => {
+    expect(trackingList([
+      { name: 'Ana', boxes: [{ kinds: ['laptop', 'hotspot'], shipment: usps }] },
+      { name: 'Bea', boxes: [{ kinds: ['laptop'], shipment: usps }, { kinds: ['booster'], shipment: ups }] },
+      { name: 'Cam', boxes: [{ kinds: ['laptop'], shipment: null }] },
+    ])).toEqual([
+      ['Ana', 'USPS 9400111899223344556677', 'USPS 9400111899223344556677', ''],
+      ['Bea', 'USPS 9400111899223344556677', '', 'UPS 1Z9'],
+      ['Cam', '', '', ''],
+    ])
+  })
+  it('pastes and downloads safely', () => {
+    expect(toTsv([['A\tb', 'x'], ['=HYPERLINK(1)', '']])).toBe("A b\tx\n'=HYPERLINK(1)\t")
+    expect(toCsv([['Lee, "Jo"', '']])).toBe('"Lee, ""Jo""",""')
+  })
 })
