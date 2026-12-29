@@ -22,6 +22,7 @@ const GROUPS: { title: string; items: DocAccordionItem[] }[] = [
             <DocStep number={4}>Paste the serial numbers (laptops) or IMEIs (hotspots), <strong>one per line</strong>. Copying a column from a spreadsheet works. For boosters, just enter how many.</DocStep>
             <DocStep number={5}>Click <strong>Review</strong>. It warns you about anything pasted twice or already in the tracker. Then click <strong>Add</strong>.</DocStep>
             <DocStep number={6}>On the purchase page that opens, click <strong>Print labels</strong> and stick each tag on its device.</DocStep>
+            <DocTip>Have a spreadsheet? Download it as a CSV and click <strong>Choose CSV file</strong> at the top of the page to fill in steps 2–4. Check the details, then click <strong>Review</strong>.</DocTip>
             <DocTip>Every device gets its tag (LAP-031, HOT-007, BOOST-014…) automatically — you never need to know the last number.</DocTip>
           </>
         ),

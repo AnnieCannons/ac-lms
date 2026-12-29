@@ -15,6 +15,7 @@ import {
   type DeviceKind,
 } from '@/lib/hardware'
 import { inputCls, labelCls } from './DeviceForm'
+import PurchaseCsvUpload from './PurchaseCsvUpload'
 
 const IDENTIFIER_LABEL: Record<DeviceKind, string> = {
   laptop: 'Serial numbers',
@@ -29,7 +30,8 @@ const empty: BatchInput = {
 
 /**
  * Bulk-add one purchase. Shared details are entered once; laptops and hotspots take a pasted
- * list (one per line, or a spreadsheet column), boosters just a count. "Review" checks for
+ * list (one per line, or a spreadsheet column) or a CSV that fills in the form, boosters just a
+ * count. "Review" checks for
  * repeats and devices already in the tracker before anything is saved.
  */
 export default function BatchForm() {
@@ -65,6 +67,8 @@ export default function BatchForm() {
 
   return (
     <form onSubmit={onReview} className="flex flex-col gap-6">
+      <PurchaseCsvUpload onFill={values => { setForm(f => ({ ...f, ...values })); setReview(null); setError(null) }} />
+
       <section className="bg-surface rounded-2xl border border-border p-6 flex flex-col gap-4">
         <h2 className="text-lg font-bold text-dark-text">Purchase details</h2>
         <p className="text-sm text-muted-text -mt-2">These apply to every device in the purchase. You can still change one device later.</p>
