@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { TRACKING_EMAIL_SUBJECT, TRACKING_LIST_COLUMNS, toCsv, toTsv } from '@/lib/hardware-class-shipments'
 
 /** One student's email: the text to check, change if needed, and copy into Gmail. */
@@ -45,7 +45,14 @@ function EmailDraft({ name, email, text, onCopied, onClose }: { name: string; em
   )
 }
 
-/** The tracking list as a table, with one click to copy it or download it for a spreadsheet. */
+/** What's in each tracking column after the name and email. */
+const TRACKING_LABELS = ['Laptop', 'Hotspot', 'Booster']
+
+/**
+ * The tracking list, with one click to copy it or download it for a spreadsheet. On screen the
+ * email sits under the name and the numbers are stacked, so it fits without scrolling sideways;
+ * the copy and the download keep a column for each.
+ */
 export default function TrackingListTable({ rows, emails, fileName }: {
   rows: string[][]
   /** Each row's email text, or null when nothing has shipped */
@@ -63,7 +70,7 @@ export default function TrackingListTable({ rows, emails, fileName }: {
       await navigator.clipboard.writeText(toTsv(table))
       setMessage('Copied. Paste it into a spreadsheet.')
     } catch {
-      setMessage('Your browser blocked copying. Select the table and copy it, or download it.')
+      setMessage('Your browser blocked copying. Download the spreadsheet instead.')
     }
   }
 
@@ -85,41 +92,36 @@ export default function TrackingListTable({ rows, emails, fileName }: {
         <button type="button" onClick={download} className="text-sm font-semibold px-5 py-2 rounded-full border border-border text-dark-text hover:bg-border/20">Download spreadsheet</button>
         <span role="status" className="text-sm text-muted-text">{message}</span>
       </div>
-      <div className="overflow-x-auto bg-surface rounded-2xl border border-border">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-muted-text border-b border-border">
-              {TRACKING_LIST_COLUMNS.map(c => <th key={c} scope="col" className="px-4 py-3 font-semibold">{c}</th>)}
-              <th scope="col" className="px-4 py-3 font-semibold">Email</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map(([name, ...cells], i) => (
-              <Fragment key={i}>
-              <tr>
-                <th scope="row" className="px-4 py-2.5 text-left font-medium text-dark-text">{name}</th>
-                {cells.map((c, j) => <td key={j} className="px-4 py-2.5 text-dark-text whitespace-nowrap">{c}</td>)}
-                <td className="px-4 py-2.5 whitespace-nowrap">
-                  {emails[i] ? (
-                    <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="text-xs font-semibold text-teal-primary hover:underline">
-                      Write email{' '}<span className="sr-only">to {name}</span>
-                    </button>
-                  ) : <span className="text-xs text-muted-text">Not shipped yet</span>}
-                  {copied.has(i) && <span className="ml-2 text-xs font-semibold text-green-700">Copied</span>}
-                </td>
-              </tr>
-              {open === i && emails[i] && (
-                <tr>
-                  <td colSpan={TRACKING_LIST_COLUMNS.length + 1} className="px-4 py-4 bg-background">
-                    <EmailDraft name={name} email={cells[0]} text={emails[i]} onCopied={() => setCopied(prev => new Set(prev).add(i))} onClose={() => setOpen(null)} />
-                  </td>
-                </tr>
-              )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="@container bg-surface rounded-2xl border border-border divide-y divide-border overflow-hidden">
+        {rows.map(([name, email, ...tracking], i) => (
+          <li key={i}>
+            <div className="grid grid-cols-1 @xl:grid-cols-[minmax(0,1fr)_15rem_7rem] gap-x-4 gap-y-2 px-4 py-3 text-sm">
+              <div className="min-w-0 wrap-anywhere">
+                <span className="block font-medium text-dark-text">{name}</span>
+                {email !== name && <span className="block text-xs text-muted-text">{email}</span>}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                {tracking.map((number, j) => number && (
+                  <span key={j} className="text-dark-text"><span className="block text-xs text-muted-text">{TRACKING_LABELS[j]}</span>{number}</span>
+                ))}
+              </div>
+              <div>
+                {emails[i] ? (
+                  <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="text-xs font-semibold text-teal-primary hover:underline">
+                    Write email{' '}<span className="sr-only">to {name}</span>
+                  </button>
+                ) : <span className="text-xs text-muted-text">Not shipped yet</span>}
+                {copied.has(i) && <span className="ml-2 @xl:ml-0 @xl:block text-xs font-semibold text-green-700">Copied</span>}
+              </div>
+            </div>
+            {open === i && emails[i] && (
+              <div className="px-4 py-4 bg-background border-t border-border">
+                <EmailDraft name={name} email={email} text={emails[i]} onCopied={() => setCopied(prev => new Set(prev).add(i))} onClose={() => setOpen(null)} />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
