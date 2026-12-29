@@ -157,6 +157,51 @@ export function wifiKindToSend(choice: WifiChoice, heldKinds: DeviceKind[]): Wif
   return heldKinds.includes(choice) ? 'none' : choice
 }
 
+type LinkChange = Partial<Pick<ClassShipmentLine, 'send_laptop' | 'laptop_device_id' | 'laptop_shipment_id' | 'wifi_kind' | 'wifi_source' | 'wifi_device_id' | 'wifi_shipment_id'>>
+
+/**
+ * What to save on a student's row when a box ships from anywhere (their own page, or here), or
+ * null when the box has nothing this row is waiting for. A different device than the one picked
+ * replaces it, which frees the picked one. `wifiNeeded` is what they'd still be sent for wifi: a
+ * row nobody has gone through is settled when that's nothing, and otherwise left to go through.
+ */
+export function linkShipment(line: ClassShipmentLine, shipmentId: string, devices: { id: string; kind: DeviceKind }[], wifiNeeded: WifiKind): LinkChange | null {
+  const change: LinkChange = {}
+  const laptop = devices.find(d => d.kind === 'laptop')
+  if (laptop && line.send_laptop && !line.laptop_shipment_id) {
+    change.laptop_device_id = laptop.id
+    change.laptop_shipment_id = shipmentId
+  }
+  const wifi = line.wifi_kind === null
+    ? devices.find(d => d.kind === 'hotspot') ?? devices.find(d => d.kind === 'booster')
+    : devices.find(d => d.kind === line.wifi_kind)
+  if (wifi && !line.wifi_shipment_id) {
+    change.wifi_kind = wifi.kind as 'hotspot' | 'booster'
+    change.wifi_device_id = wifi.id
+    change.wifi_shipment_id = shipmentId
+    // Not the device a vendor was sending, so it came from us
+    if (wifi.id !== line.wifi_device_id) change.wifi_source = 'us'
+  } else if (line.wifi_kind === null && change.laptop_shipment_id && wifiNeeded === 'none') {
+    change.wifi_kind = 'none'
+  }
+  return Object.keys(change).length ? change : null
+}
+
+/**
+ * What to save on a student's row when they got a laptop some other way (loaned in person, or
+ * found in the equipment check-in), or null. They don't need one sent, and the one picked for
+ * them is freed. If it's the very laptop picked here, it's left as is: its box still needs
+ * tracking. Wifi devices need nothing: the row already asks staff to check it again.
+ */
+export function laptopGivenElsewhere(line: ClassShipmentLine, laptopId: string, wifiNeeded: WifiKind): LinkChange | null {
+  if (!line.send_laptop || line.laptop_shipment_id || line.laptop_device_id === laptopId) return null
+  return {
+    send_laptop: false,
+    laptop_device_id: null,
+    ...(line.wifi_kind === null && wifiNeeded === 'none' ? { wifi_kind: 'none' as const } : {}),
+  }
+}
+
 /** Stock against what this shipment still needs from us, per kind. */
 export function stockCheck(
   lines: { line: ClassShipmentLine; expectedWifi: WifiKind }[],

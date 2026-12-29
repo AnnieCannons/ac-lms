@@ -79,7 +79,7 @@ describe('shipToStudent', () => {
   const normal: Resolver = (table, ops) => {
     if (table === 'users') return { data: student }
     if (table === 'hardware_devices') return has(ops, 'update') ? { data: [{ id: 'lap', kind: 'laptop' }], error: null } : { data: [laptop] }
-    if (table === 'hardware_shipments') return { data: { id: 'b1' }, error: null }
+    if (table === 'hardware_shipments') return { data: has(ops, 'insert') ? { id: 'b1' } : [], error: null }
     return { data: null, error: null }
   }
 
@@ -139,6 +139,46 @@ describe('shipToStudent', () => {
     as('staff')
     db(normal)
     expect(await shipToStudent({ ...ship, trackingNumber: ' ' })).toEqual({ ok: false, error: 'Add the tracking number.' })
+  })
+
+  describe('when the student is in a class shipment', () => {
+    const line = { id: 'l1', student_id: 'st', send_laptop: true, laptop_device_id: null, wifi_kind: null, wifi_source: 'us', wifi_device_id: null, wifi_separate_box: false, laptop_shipment_id: null, wifi_shipment_id: null }
+    const withLines = (lines: unknown[], updateError: unknown = null): Resolver => (table, ops) =>
+      table === 'hardware_class_shipment_students' ? (has(ops, 'update') ? { error: updateError } : { data: lines, error: null }) : normal(table, ops)
+    const linked = (writes: ReturnType<typeof db>) => writes.filter(w => w.table === 'hardware_class_shipment_students')
+
+    it('marks their row shipped', async () => {
+      as('staff')
+      const writes = db(withLines([line]))
+      expect(await shipToStudent(ship)).toMatchObject({ ok: true })
+      expect(linked(writes)).toHaveLength(1)
+      expect(linked(writes)[0].row).toMatchObject({ laptop_device_id: 'lap', laptop_shipment_id: 'b1', wifi_kind: 'none' })
+      expect(linked(writes)[0].ops).toContainEqual(['eq', ['id', 'l1']])
+    })
+
+    it('updates only the row the device was picked on', async () => {
+      as('staff')
+      const writes = db(withLines([line, { ...line, id: 'l2', laptop_device_id: 'lap', wifi_kind: 'none' }]))
+      await shipToStudent(ship)
+      expect(linked(writes).map(w => w.ops.find(([op]) => op === 'eq')?.[1])).toEqual([['id', 'l2']])
+    })
+
+    it('leaves a finished row alone', async () => {
+      as('staff')
+      const writes = db(withLines([{ ...line, wifi_kind: 'none', laptop_shipment_id: 'old' }]))
+      await shipToStudent(ship)
+      expect(linked(writes)).toEqual([])
+    })
+
+    it('still ships and tells the student if the row can’t be updated', async () => {
+      as('staff')
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const writes = db(withLines([line], { message: 'nope' }))
+      expect(await shipToStudent(ship)).toEqual({ ok: true, shipmentId: 'b1' })
+      expect(writes.some(w => w.table === 'notifications')).toBe(true)
+      expect(log).toHaveBeenCalled()
+      log.mockRestore()
+    })
   })
 
   it('ships from Amazon without one', async () => {

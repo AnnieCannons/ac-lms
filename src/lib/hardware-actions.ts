@@ -29,6 +29,7 @@ import {
   type HardwareDevice,
   courseIsCurrent,
 } from '@/lib/hardware'
+import { stopSendingLaptop } from '@/lib/hardware-class-shipments-server'
 import { DEVICE_COLUMNS, reservedForSomeoneElse, type Person } from '@/lib/hardware-server'
 import { validateSubscriptionInput, type SubscriptionInput } from '@/lib/hardware-reminders'
 import { TICKET_STATUSES, TICKET_STATUS_LABELS, type TicketStatus } from '@/lib/hardware-tickets'
@@ -304,6 +305,7 @@ export async function loanHardwareDevice(deviceId: string, studentId: string, no
   await admin.from('hardware_waitlist')
     .update({ fulfilled_at: now(), fulfilled_device_id: deviceId })
     .eq('student_id', studentId).eq('kind', updated[0].kind).is('fulfilled_at', null).is('removed_at', null)
+  if (updated[0].kind === 'laptop') await stopSendingLaptop(admin, { studentId, laptopId: deviceId, userId: staff.userId })
   return { ok: true }
 }
 

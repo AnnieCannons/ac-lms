@@ -6,6 +6,7 @@ import { notifyByEmail } from '@/lib/slack'
 import { fetchAllRows } from '@/lib/supabase/paginate'
 import { HARDWARE_ROLES } from '@/lib/hardware-access'
 import { blankToNull } from '@/lib/hardware'
+import { stopSendingLaptop } from '@/lib/hardware-class-shipments-server'
 import {
   CHECKIN_NOTIFICATION_TYPE,
   CHECKIN_PATH,
@@ -179,6 +180,9 @@ export async function approveHardwareCheckinResponse(responseId: string, choices
 
   async function give(kind: 'laptop' | 'hotspot' | 'booster', step: typeof plan.laptop, fields: Record<string, string | null>, owned: boolean) {
     const status = owned ? 'owned_by_student' : 'on_loan'
+    const given = async (id: string) => {
+      if (kind === 'laptop') await stopSendingLaptop(admin, { studentId: r!.user_id, laptopId: id, userId: staff!.userId })
+    }
     if (step.action === 'create') {
       const { data: created, error } = await admin.from('hardware_devices')
         .insert({ kind, status, current_holder_id: r!.user_id, created_by: staff!.userId, ...fields }).select('id, asset_tag').single()
@@ -188,6 +192,7 @@ export async function approveHardwareCheckinResponse(responseId: string, choices
         { device_id: created.id, student_id: r!.user_id, type: owned ? 'ownership_transferred' : 'loaned', notes: note, actor_id: staff!.userId },
       ])
       done.push(`Added ${created.asset_tag}`)
+      await given(created.id)
     } else if (step.action === 'link') {
       const { data: linked } = await admin.from('hardware_devices')
         .update({ status, current_holder_id: r!.user_id, updated_at: now() })
@@ -197,6 +202,7 @@ export async function approveHardwareCheckinResponse(responseId: string, choices
         device_id: step.device.id, student_id: r!.user_id, type: owned ? 'ownership_transferred' : 'loaned', notes: note, actor_id: staff!.userId,
       })
       done.push(`Linked ${step.device.asset_tag}`)
+      await given(step.device.id)
     }
   }
 
