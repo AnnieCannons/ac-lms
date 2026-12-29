@@ -16,7 +16,12 @@ export const dynamic = 'force-dynamic'
 export default async function TrackingPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await getHardwareViewer({ manage: true })
   const { id } = await params
-  const view = await loadClassShipment(createServiceSupabaseClient(), id)
+  const admin = createServiceSupabaseClient()
+  const [view, { data: numbers }] = await Promise.all([
+    loadClassShipment(admin, id),
+    // So a label that's already saved (here or on a student's page) isn't filled in again
+    admin.from('hardware_shipments').select('tracking_number').neq('tracking_number', '').order('created_at', { ascending: false }).limit(1000),
+  ])
   if (!view) notFound()
   const { shipment, rows, devices } = view
   const base = `/instructor/hardware/class-shipments/${id}`
@@ -26,7 +31,9 @@ export default async function TrackingPage({ params }: { params: Promise<{ id: s
   const toForm = ({ row, box, name }: (typeof all)[number]): TrackingBox => ({
     lineId: row.line.id,
     boxKey: box.key,
+    studentId: row.student.id,
     name,
+    email: row.student.email,
     contents: box.vendor
       ? `${kindList(box.kinds)} from ${row.line.wifi_vendor}`
       : box.deviceIds.map(d => devices.get(d)?.asset_tag ?? '').filter(Boolean).join(' + '),
@@ -42,7 +49,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ id: s
     <HardwareShell viewer={viewer} active="class-shipments" breadcrumbs={[{ label: 'Class shipments', href: '/instructor/hardware/class-shipments' }, { label: shipment.name, href: base }, { label: 'Tracking' }]}>
       <ClassShipmentHeader id={id} name={shipment.name} step="tracking" assignHref={start ? `${base}/students/${start.line.id}` : null} progress={`${ours.length + vendor.length} ${ours.length + vendor.length === 1 ? 'box' : 'boxes'} waiting for tracking · ${shipped.length} shipped`} />
       <div className="flex flex-col gap-6">
-        <TrackingForm ours={ours} vendor={vendor} today={pacificToday()} />
+        <TrackingForm ours={ours} vendor={vendor} today={pacificToday()} recorded={((numbers ?? []) as { tracking_number: string }[]).map(n => n.tracking_number)} />
         {notReady.length > 0 && (
           <Card title={`Not ready yet · ${notReady.length}`}>
             <ul className="flex flex-col gap-2 text-sm">

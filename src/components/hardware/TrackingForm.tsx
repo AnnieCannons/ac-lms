@@ -6,12 +6,15 @@ import { shipClassBox } from '@/lib/hardware-class-shipment-actions'
 import { CARRIERS, CARRIER_LABELS, usesArrivalDate, type Carrier } from '@/lib/hardware-shipping'
 import { repeatedTracking, type BoxKey } from '@/lib/hardware-class-shipments'
 import Card from './Card'
+import TrackingFileUpload, { type TrackingFill } from './TrackingFileUpload'
 import { inputCls, labelCls } from './DeviceForm'
 
 export type TrackingBox = {
   lineId: string
   boxKey: BoxKey
+  studentId: string
   name: string
+  email: string
   contents: string
   /** A vendor's device that isn't in the tracker yet */
   needsDevice: 'hotspot' | 'booster' | null
@@ -19,12 +22,19 @@ export type TrackingBox = {
 
 /** Amazon boxes take an arrival date, or noDate ticked when there isn't one yet. One or the other is
  *  needed per box, so choosing Amazon for every box can't mark them all shipped by itself. */
-type Entry = { tracking: string; arrivingBy: string; noDate: boolean; carrier: Carrier | null; imei: string; phone: string; model: string }
-const blank: Entry = { tracking: '', arrivingBy: '', noDate: false, carrier: null, imei: '', phone: '', model: '' }
+/** `from` is the name on the label when a Pirate Ship file filled in the number. */
+type Entry = { tracking: string; arrivingBy: string; noDate: boolean; carrier: Carrier | null; imei: string; phone: string; model: string; from: string; firstNameOnly: boolean }
+const blank: Entry = { tracking: '', arrivingBy: '', noDate: false, carrier: null, imei: '', phone: '', model: '', from: '', firstNameOnly: false }
 const keyOf = (b: TrackingBox) => `${b.lineId}:${b.boxKey}`
 
 /** Type every tracking number on one screen, then mark all the filled-in boxes shipped. */
-export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBox[]; vendor: TrackingBox[]; today: string }) {
+export default function TrackingForm({ ours, vendor, today, recorded }: {
+  ours: TrackingBox[]
+  vendor: TrackingBox[]
+  today: string
+  /** Tracking numbers already saved on a shipment */
+  recorded: string[]
+}) {
   const router = useRouter()
   const [entries, setEntries] = useState<Record<string, Entry>>({})
   const [carrier, setCarrier] = useState<Carrier>('usps')
@@ -39,6 +49,29 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
   const all = [...ours, ...vendor]
   const carrierOf = (b: TrackingBox) => entry(b).carrier ?? carrier
   const filled = all.filter(b => usesArrivalDate(carrierOf(b)) ? entry(b).arrivingBy || entry(b).noDate : entry(b).tracking.trim())
+
+  const cleared = { tracking: '', carrier: null, from: '', firstNameOnly: false }
+  const fromRow = (row: TrackingFill['row'], firstNameOnly: boolean) => ({ tracking: row.tracking, carrier: row.carrier, from: row.recipient || 'no name', firstNameOnly })
+
+  function onFile(fills: TrackingFill[], date: string | null) {
+    setEntries(prev => {
+      const next = Object.fromEntries(Object.entries(prev).map(([k, it]) => [k, it.from ? { ...it, ...cleared } : it]))
+      for (const f of fills) next[f.key] = { ...(next[f.key] ?? blank), ...fromRow(f.row, f.firstNameOnly) }
+      return next
+    })
+    if (date) setShippedOn(date)
+    setDone(null)
+  }
+
+  function onChoose(row: TrackingFill['row'], key: string, before: string) {
+    setEntries(prev => {
+      const next = { ...prev }
+      // Leave the old box alone if its number was changed by hand since
+      if (before && next[before]?.from) next[before] = { ...next[before], ...cleared }
+      if (key) next[key] = { ...(next[key] ?? blank), ...fromRow(row, false) }
+      return next
+    })
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -83,6 +116,8 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
           <div className="text-sm self-center">
             <span className="block font-semibold text-dark-text">{b.name}</span>
             <span className="text-muted-text">{b.contents}</span>
+            {it.from && <span className="block text-xs text-muted-text">Label says {it.from}</span>}
+            {it.firstNameOnly && <span className="block text-xs font-semibold text-amber-700">Matched by first name only. Check it&apos;s them.</span>}
           </div>
           <label className="text-xs font-semibold text-muted-text">
             Carrier
@@ -98,7 +133,7 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
           ) : (
             <label className="text-xs font-semibold text-muted-text">
               Tracking number<span className="sr-only"> for {b.name}</span>
-              <input className={`${inputCls} mt-1 font-mono`} value={it.tracking} onChange={e => set(b, { tracking: e.target.value })} autoComplete="off" />
+              <input className={`${inputCls} mt-1 font-mono`} value={it.tracking} onChange={e => set(b, { tracking: e.target.value, from: '', firstNameOnly: false })} autoComplete="off" />
             </label>
           )}
         </div>
@@ -128,6 +163,15 @@ export default function TrackingForm({ ours, vendor, today }: { ours: TrackingBo
     <form onSubmit={submit} className="flex flex-col gap-6">
       {done && <p role="status" className="text-sm font-semibold text-green-700">{done}</p>}
       {all.length === 0 && <p className="text-sm text-muted-text">No boxes are waiting for tracking.</p>}
+      {ours.length > 0 && (
+        <TrackingFileUpload
+          boxes={ours.map(b => ({ key: keyOf(b), studentId: b.studentId, name: b.name, email: b.email, label: `${b.name} (${b.contents})` }))}
+          recorded={recorded}
+          typed={new Map(ours.filter(b => entry(b).tracking.trim() && !entry(b).from).map(b => [keyOf(b), entry(b).tracking]))}
+          onLoad={onFile}
+          onChoose={onChoose}
+        />
+      )}
       {all.length > 0 && (
         <Card title="For every box">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
