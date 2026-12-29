@@ -10,6 +10,8 @@ import {
   boxIssues,
   lineIsOpen,
   lineState,
+  laptopGivenElsewhere,
+  linkShipment,
   currentWifi,
   wifiChoiceMoved,
   wifiKindToSend,
@@ -117,6 +119,51 @@ export async function loadOpenLineStudents(admin: Admin): Promise<Map<string, Op
   const names = new Map(((shipments ?? []) as { id: string; name: string }[]).map(s => [s.id, s.name]))
   return new Map(((lines as ClassShipmentLine[] | null) ?? []).filter(lineIsOpen)
     .map(l => [l.student_id, { id: l.class_shipment_id, name: names.get(l.class_shipment_id) ?? 'another shipment' }]))
+}
+
+/**
+ * Saves a change to a student's row in an unfinished class shipment, if `changeFor` has one.
+ * Only ever one row: the one these devices were picked on, else the oldest. Never throws, since
+ * the device already went to the student by now: a problem is logged and the caller carries on.
+ */
+async function updateOpenLine(
+  admin: Admin,
+  input: { studentId: string; deviceIds: string[]; userId: string },
+  changeFor: (line: ClassShipmentLine, wifiNeeded: WifiKind) => Partial<ClassShipmentLine> | null,
+): Promise<void> {
+  try {
+    const { data, error } = await admin.from('hardware_class_shipment_students').select(LINE_COLUMNS).eq('student_id', input.studentId).order('created_at')
+    if (error) throw new Error(error.message)
+    const open = ((data as ClassShipmentLine[] | null) ?? []).filter(lineIsOpen)
+    if (open.length === 0) return
+
+    const picked = (l: ClassShipmentLine) => [l.laptop_device_id, l.wifi_device_id].some(id => !!id && input.deviceIds.includes(id))
+    const equipment = await loadCohortEquipment(admin, [input.studentId])
+    const heldKinds = [...new Set((equipment.held.get(input.studentId) ?? []).filter(d => d.status !== 'awaiting_return').map(d => d.kind))]
+    const wifi = currentWifi(needsFor(equipment.needs, input.studentId), [...(equipment.waiting.get(input.studentId)?.keys() ?? [])])
+    for (const line of [...open.filter(picked), ...open.filter(l => !picked(l))]) {
+      const change = changeFor(line, wifiKindToSend(wifi, heldKinds))
+      if (!change) continue
+      const { error: failed } = await admin.from('hardware_class_shipment_students')
+        .update({ ...change, updated_by: input.userId, updated_at: new Date().toISOString() }).eq('id', line.id)
+      if (failed) throw new Error(failed.message)
+      return
+    }
+  } catch (e) {
+    console.error('class shipment: could not update the student’s row', e)
+  }
+}
+
+/** After a box ships from any page: shows it as shipped on their class shipment, so nobody sends a second one. */
+export async function linkToClassShipment(admin: Admin, input: { studentId: string; shipmentId: string; devices: Pick<HardwareDevice, 'id' | 'kind'>[]; userId: string }): Promise<void> {
+  await updateOpenLine(admin, { ...input, deviceIds: input.devices.map(d => d.id) },
+    (line, wifiNeeded) => linkShipment(line, input.shipmentId, input.devices, wifiNeeded))
+}
+
+/** After a student gets a laptop without it being shipped: their class shipment stops asking for one. */
+export async function stopSendingLaptop(admin: Admin, input: { studentId: string; laptopId: string; userId: string }): Promise<void> {
+  await updateOpenLine(admin, { ...input, deviceIds: [input.laptopId] },
+    (line, wifiNeeded) => laptopGivenElsewhere(line, input.laptopId, wifiNeeded))
 }
 
 export type VendorWait = { lineId: string; classShipmentId: string; student: Person; kind: 'hotspot' | 'booster'; vendor: string }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  boxesFor, boxNotes, lineIsOpen, lineState, matchScan, repeatedTracking, sendsLaptop, currentWifi, stockCheck, toCsv, toTsv, trackingEmail, trackingList, wifiChoiceMoved, wifiKindToSend,
+  boxesFor, boxNotes, laptopGivenElsewhere, lineIsOpen, linkShipment, lineState, matchScan, repeatedTracking, sendsLaptop, currentWifi, stockCheck, toCsv, toTsv, trackingEmail, trackingList, wifiChoiceMoved, wifiKindToSend,
   type ClassShipmentLine, type LineDevice,
 } from '@/lib/hardware-class-shipments'
 
@@ -120,5 +120,43 @@ describe('tracking list', () => {
   it('pastes and downloads safely', () => {
     expect(toTsv([['A\tb', 'x'], ['=HYPERLINK(1)', '']])).toBe("A b\tx\n'=HYPERLINK(1)\t")
     expect(toCsv([['Lee, "Jo"', '']])).toBe('"Lee, ""Jo""",""')
+  })
+})
+
+describe('linkShipment', () => {
+  const lap = { id: 'lap2', kind: 'laptop' as const }
+  const hot = { id: 'hot', kind: 'hotspot' as const }
+  const link = (over: Partial<ClassShipmentLine>, devs: Parameters<typeof linkShipment>[2], need: Parameters<typeof linkShipment>[3] = 'none') => {
+    const l = line(over)
+    const change = linkShipment(l, 'b1', devs, need)
+    return { change, state: lineState({ ...l, ...change }, devices).state }
+  }
+  it('marks the laptop shipped, swapping out the one picked', () => {
+    expect(link({}, [lap])).toEqual({ change: { laptop_device_id: 'lap2', laptop_shipment_id: 'b1' }, state: 'shipped' })
+  })
+  it('settles a student nobody had gone through, unless they still need wifi', () => {
+    expect(link({ wifi_kind: null, laptop_device_id: null }, [lap]).state).toBe('shipped')
+    expect(link({ wifi_kind: null, laptop_device_id: null }, [lap], 'hotspot')).toMatchObject({ change: { laptop_shipment_id: 'b1' }, state: 'to_do' })
+    expect(link({ wifi_kind: null, laptop_device_id: null }, [lap, hot], 'none').state).toBe('shipped')
+  })
+  it('keeps waiting for a vendor’s hotspot, and closes it when ours ships instead', () => {
+    const vendor = { wifi_kind: 'hotspot', wifi_source: 'vendor' } as const
+    expect(link(vendor, [lap]).state).toBe('waiting_vendor')
+    expect(link({ ...vendor, laptop_shipment_id: 'b0' }, [hot])).toMatchObject({ change: { wifi_shipment_id: 'b1', wifi_source: 'us' }, state: 'shipped' })
+    expect(link({ ...vendor, wifi_device_id: 'hot' }, [hot]).change).not.toHaveProperty('wifi_source')
+  })
+  it('ignores a box with nothing this row is waiting for', () => {
+    expect(link({}, [hot]).change).toBeNull()
+    expect(link({ laptop_shipment_id: 'b0' }, [lap]).change).toBeNull()
+  })
+})
+
+describe('laptopGivenElsewhere', () => {
+  it('stops sending one, but leaves the picked laptop waiting for tracking', () => {
+    expect(laptopGivenElsewhere(line(), 'lap2', 'none')).toEqual({ send_laptop: false, laptop_device_id: null })
+    expect(laptopGivenElsewhere(line({ wifi_kind: null }), 'lap2', 'none')).toMatchObject({ wifi_kind: 'none' })
+    expect(laptopGivenElsewhere(line({ wifi_kind: null }), 'lap2', 'hotspot')).not.toHaveProperty('wifi_kind')
+    expect(laptopGivenElsewhere(line(), 'lap', 'none')).toBeNull()
+    expect(laptopGivenElsewhere(line({ laptop_shipment_id: 'b0' }), 'lap2', 'none')).toBeNull()
   })
 })

@@ -30,6 +30,7 @@ import {
   type ShipInput,
   type StudentNeeds,
 } from '@/lib/hardware-shipping'
+import { linkToClassShipment } from '@/lib/hardware-class-shipments-server'
 import { addNeededToWaitlist, loadNeeds, needsFor } from '@/lib/onboarding-server'
 import { pacificToday } from '@/lib/hardware-reminders'
 
@@ -128,7 +129,8 @@ export async function setStudentNeeds(studentId: string, change: Partial<Student
 
 /**
  * Loans the chosen in-stock devices (and/or includes ones the student already has), records
- * the box with its tracking number, and tells the student by bell, Slack DM and email.
+ * the box with its tracking number, and tells the student by bell, Slack DM and email. If the
+ * student is in an unfinished class shipment, their row there is marked shipped too.
  */
 export async function shipToStudent(input: ShipInput): Promise<Result<{ shipmentId: string }>> {
   const actor = await requireUser()
@@ -199,6 +201,13 @@ export async function shipToStudent(input: ShipInput): Promise<Result<{ shipment
     refresh(student.id)
     return { ok: false, error: `The devices were loaned, but the shipment couldn't be saved (${shipError?.message ?? 'unknown error'}). Ship again with them ticked.` }
   }
+
+  await linkToClassShipment(admin, {
+    studentId: student.id,
+    shipmentId: (shipment as { id: string }).id,
+    devices: ids.flatMap(id => devices.get(id) ?? []),
+    userId: actor.userId,
+  })
 
   const label = shipmentLabel({ carrier: clean.carrier, tracking_number: clean.trackingNumber, arriving_by: clean.arrivingBy })
   await admin.from('hardware_events').insert(ids.map(id => ({ device_id: id, student_id: student.id, type: 'shipped', notes: label, actor_id: actor.userId })))

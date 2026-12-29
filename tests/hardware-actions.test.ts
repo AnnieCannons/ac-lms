@@ -155,6 +155,24 @@ describe('loans and returns', () => {
     expect(log.some(([m, a]) => m === 'from' && a[0] === 'hardware_events')).toBe(false)
   })
 
+  it('loaning a laptop in person stops their class shipment asking for one, and frees the one picked', async () => {
+    signedInAs('staff')
+    const line = { id: 'l1', student_id: 's1', send_laptop: true, laptop_device_id: 'other', wifi_kind: null, laptop_shipment_id: null, wifi_shipment_id: null }
+    const updateFor = (kind: string) => {
+      const log = serviceWith({
+        users: { data: { id: 's1', role: 'student' }, error: null },
+        hardware_devices: { data: [{ id: 'd1', kind }], error: null },
+        hardware_class_shipment_students: { data: [line], error: null },
+      })
+      return loanHardwareDevice('d1', 's1', '').then(res => {
+        expect(res).toEqual({ ok: true })
+        return log.filter(([m]) => m === 'update').map(([, a]) => a[0]).find(u => 'send_laptop' in (u as object))
+      })
+    }
+    expect(await updateFor('laptop')).toMatchObject({ send_laptop: false, laptop_device_id: null, wifi_kind: 'none', updated_by: 'me' })
+    expect(await updateFor('hotspot')).toBeUndefined()
+  })
+
   it('opens a return request with the first reminder 48 hours out', async () => {
     signedInAs('instructor')
     const log = serviceWith({ hardware_devices: { data: [{ id: 'd1', current_holder_id: 's1' }], error: null } })
